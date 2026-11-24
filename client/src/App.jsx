@@ -1120,7 +1120,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
               between levels still add to the total. Manual edits stay until you calculate again. Max 6 digits.
             </p>
           </div>
-          <button className="btn" type="button" onClick={goList}>
+          <button className="btn ghost" type="button" onClick={goList}>
             Back to games
           </button>
         </div>
@@ -1232,7 +1232,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
           <div className="actions">
             <button
               type="button"
-              className="btn"
+              className="btn soft"
               onClick={() => {
                 setSelected((prev) => regenerateTimeSpent(prev));
                 setMessage("time_spent recalculated from delays (empty days in between also count).");
@@ -1260,19 +1260,19 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
             <p className="sub">These delays start when a request using this plan is added.</p>
           </div>
           <div className="actions tight">
-            <button className="btn" type="button" onClick={() => startEditPlan(openPlan)}>
+            <button className="btn edit" type="button" onClick={() => startEditPlan(openPlan)}>
               Edit plan
             </button>
-            <button className="btn" type="button" onClick={() => duplicatePlan(openPlan)}>
+            <button className="btn soft" type="button" onClick={() => duplicatePlan(openPlan)}>
               Duplicate
             </button>
-            <button className="btn" type="button" onClick={() => exportPlan(openPlan)}>
+            <button className="btn create" type="button" onClick={() => exportPlan(openPlan)}>
               Export
             </button>
             <button className="btn danger" type="button" onClick={() => deletePlan(openPlan)}>
               Delete plan
             </button>
-            <button className="btn" type="button" onClick={goList}>
+            <button className="btn ghost" type="button" onClick={goList}>
               Back to games
             </button>
           </div>
@@ -1346,7 +1346,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
               />
               {importNameError ? <p className="field-error">{importNameError}</p> : null}
               <div className="modal-actions">
-                <button type="button" className="btn" onClick={cancelPendingImport}>
+                <button type="button" className="btn ghost" onClick={cancelPendingImport}>
                   Cancel
                 </button>
                 <button type="submit" className="btn primary">
@@ -1419,14 +1419,14 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                   </button>
                   <div className="actions tight">
                     {isAdmin && (
-                      <button className="btn" type="button" onClick={() => navigate(`/games/${game.id}/edit`)}>
+                      <button className="btn edit" type="button" onClick={() => navigate(`/games/${game.id}/edit`)}>
                         Edit game
                       </button>
                     )}
-                    <button className="btn" type="button" onClick={() => startCreatePlan(game)}>
+                    <button className="btn create" type="button" onClick={() => startCreatePlan(game)}>
                       Create plan
                     </button>
-                    <button className="btn" type="button" onClick={() => startImportForGame(game)}>
+                    <button className="btn soft" type="button" onClick={() => startImportForGame(game)}>
                       Import plan
                     </button>
                     {isAdmin && (
@@ -1489,13 +1489,13 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                               <td>{plan.step_count}</td>
                               <td>
                                 <div className="actions tight">
-                                  <button className="btn" type="button" onClick={() => viewPlan(plan.id)}>
+                                  <button className="btn soft" type="button" onClick={() => viewPlan(plan.id)}>
                                     View
                                   </button>
-                                  <button className="btn" type="button" onClick={() => startEditPlan(plan)}>
+                                  <button className="btn edit" type="button" onClick={() => startEditPlan(plan)}>
                                     Edit
                                   </button>
-                                  <button className="btn" type="button" onClick={() => duplicatePlan(plan)}>
+                                  <button className="btn create" type="button" onClick={() => duplicatePlan(plan)}>
                                     Duplicate
                                   </button>
                                   <button className="btn" type="button" onClick={() => exportPlan(plan)}>
@@ -1675,7 +1675,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
       <section className="panel">
         <div className="panel-body">
           <p className="sub">Game not found.</p>
-          <Link className="btn" to="/games">
+          <Link className="btn ghost" to="/games">
             Back to games
           </Link>
         </div>
@@ -1690,7 +1690,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
           <h2>{editingId ? "Edit game" : "Add game"}</h2>
           <p className="sub">Name, optional photo & notices, then levels.</p>
         </div>
-        <Link className="btn" to="/games">
+        <Link className="btn ghost" to="/games">
           Back to games
         </Link>
       </div>
@@ -1722,7 +1722,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
               hidden
               onChange={onPickPhoto}
             />
-            <button type="button" className="btn" onClick={() => photoInputRef.current?.click()}>
+            <button type="button" className="btn edit" onClick={() => photoInputRef.current?.click()}>
               {photoPreview ? "Change photo" : "Add photo"}
             </button>
             {photoPreview ? (
@@ -1804,7 +1804,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
           </div>
         ))}
         <div className="actions">
-          <button type="button" className="btn" onClick={addVariable}>
+          <button type="button" className="btn create" onClick={addVariable}>
             Add level
           </button>
           <button className="btn primary" type="submit">
@@ -2195,7 +2195,7 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
     <div className="preview-box inline-plan">
       <div className="request-block-head">
         <strong>New plan · {game.name}</strong>
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" className="btn ghost" onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -2309,7 +2309,7 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
         <div className="actions">
           <button
             type="button"
-            className="btn"
+            className="btn soft"
             onClick={() => {
               setSelected((prev) => regenerateTimeSpent(prev));
               setMessage("time_spent recalculated from delays (empty days in between also count).");
@@ -2581,7 +2581,7 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
             Upload one session or event request file.
           </p>
         </div>
-        <Link className="btn" to="/jobs/scheduled">
+        <Link className="btn soft" to="/jobs/scheduled">
           View scheduled
         </Link>
       </div>
@@ -2597,10 +2597,21 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
           onDrop={onDrop}
         >
           <input type="file" accept=".txt,text/plain" onChange={onFile} hidden />
-          <strong>{fileName ? fileName : "Drop request .txt here"}</strong>
-          <span className="sub">
-            {fileName ? "Click or drop another file to replace it" : "or click to choose a file"}
-          </span>
+          {fileName ? (
+            <>
+              <span className="dropzone-badge" aria-hidden="true">
+                ✓
+              </span>
+              <strong>File ready</strong>
+              <span className="dropzone-filename">{fileName}</span>
+              <span className="sub">Click or drop another file to replace it</span>
+            </>
+          ) : (
+            <>
+              <strong>Drop request .txt here</strong>
+              <span className="sub">or click to choose a file</span>
+            </>
+          )}
         </label>
 
         <label>Batch / account name {fromFile ? "(from file)" : "(required)"}</label>
@@ -2627,7 +2638,7 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
             </label>
             <button
               type="button"
-              className="btn"
+              className={`btn ${notesExpanded ? "ghost" : "edit"}`}
               onClick={() => setNotesExpanded((open) => !open)}
             >
               {notesExpanded ? "Collapse" : "Expand"}
@@ -2684,12 +2695,12 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
               </option>
             ))}
           </select>
-          <button type="button" className="btn" onClick={viewSelectedPlan} disabled={!planId || creatingPlan}>
+          <button type="button" className="btn soft" onClick={viewSelectedPlan} disabled={!planId || creatingPlan}>
             View
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn create"
             disabled={!gameId}
             onClick={() => {
               setPlanPreview(null);
@@ -2725,7 +2736,7 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
               <strong>
                 {planPreview.name} · {planPreview.game_name}
               </strong>
-              <button type="button" className="btn" onClick={() => setPlanPreview(null)}>
+              <button type="button" className="btn ghost" onClick={() => setPlanPreview(null)}>
                 Close
               </button>
             </div>
@@ -3306,12 +3317,12 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
           </p>
         </div>
         <div className="actions tight">
-          <button type="button" className="btn" onClick={() => reload().catch((e) => setError(e.message))}>
+          <button type="button" className="btn soft" onClick={() => reload().catch((e) => setError(e.message))}>
             Refresh
           </button>
           <button
             type="button"
-            className="btn btn-info"
+            className="btn create"
             onClick={async () => {
               try {
                 let all = [];
@@ -3335,7 +3346,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
           >
             Export Excel
           </button>
-          <button type="button" className="btn" onClick={() => setShowFull((v) => !v)}>
+          <button type="button" className="btn edit" onClick={() => setShowFull((v) => !v)}>
             {showFull ? "Show next only" : "Show full schedule"}
           </button>
           <Link className="btn primary" to="/jobs">
@@ -3392,7 +3403,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
         </div>
         {hasFilters && (
           <div className="actions tight filter-actions">
-            <button type="button" className="btn" onClick={clearFilters}>
+            <button type="button" className="btn ghost" onClick={clearFilters}>
               Clear filters
             </button>
           </div>
@@ -3554,7 +3565,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
           <div className="show-more-wrap">
             <button
               type="button"
-              className="btn"
+              className="btn soft"
               disabled={loadingMore}
               onClick={() => loadPage({ offset: jobs.length, append: true }).catch(() => {})}
             >
@@ -3696,10 +3707,10 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
           </p>
         </div>
         <div className="actions tight">
-          <button type="button" className="btn" onClick={() => loadAccounts({ offset: 0 })}>
+          <button type="button" className="btn soft" onClick={() => loadAccounts({ offset: 0 })}>
             Refresh
           </button>
-          <Link className="btn" to="/jobs/scheduled">
+          <Link className="btn edit" to="/jobs/scheduled">
             Scheduled
           </Link>
         </div>
@@ -3728,7 +3739,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
           <div className="actions tight filter-actions">
             <button
               type="button"
-              className="btn"
+              className="btn ghost"
               onClick={() => {
                 setGameFilter("");
                 setDateFilter("today");
@@ -3841,7 +3852,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
           <div className="show-more-wrap">
             <button
               type="button"
-              className="btn"
+              className="btn soft"
               disabled={loadingMore}
               onClick={() =>
                 loadAccounts({ append: true, offset: accounts.length }).catch(() => {})
@@ -3916,7 +3927,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
           </p>
         </div>
         <div className="actions tight">
-          <button type="button" className="btn" onClick={() => loadAccounts({ offset: 0 })}>
+          <button type="button" className="btn soft" onClick={() => loadAccounts({ offset: 0 })}>
             Refresh
           </button>
           {total > 0 && (
@@ -4051,7 +4062,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
           <div className="show-more-wrap">
             <button
               type="button"
-              className="btn"
+              className="btn soft"
               disabled={loadingMore}
               onClick={() =>
                 loadAccounts({ append: true, offset: accounts.length }).catch(() => {})
