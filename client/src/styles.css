@@ -814,7 +814,10 @@ html[data-theme="light"] .game-item {
 .field-label {
   display: block;
   margin-bottom: 6px;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+  letter-spacing: 0.01em;
 }
 
 .req-mark {
@@ -876,9 +879,19 @@ html[data-theme="light"] .game-item {
 
 label {
   display: block;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
+  font-weight: 600;
   margin: 10px 0 6px;
+}
+
+html[data-theme="dark"] label,
+html[data-theme="dark"] .field-label {
+  color: #e8f0ea;
+}
+
+html[data-theme="dark"] .field-label {
+  color: #ffffff;
 }
 
 input,
@@ -1436,21 +1449,113 @@ html[data-theme="light"] .dropzone-filename {
   border-color: rgba(168, 130, 255, 0.4);
 }
 
-.notify-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 160px;
-}
-
-.notify-note-input {
-  width: 100%;
-  min-width: 140px;
+.plan-editor-hint {
+  margin: 10px 0 8px;
 }
 
 .plan-editor-table {
   width: 100%;
 }
+
+.plan-editor-table td {
+  vertical-align: middle;
+}
+
+.plan-check {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.plan-level-name {
+  font-weight: 600;
+}
+
+.plan-row-off {
+  opacity: 0.62;
+}
+
+.plan-row-off .plan-level-name,
+.plan-row-off code,
+.plan-row-off .time-value-input,
+.plan-row-off .delay-preview,
+.plan-row-off .plan-notify-toggle span {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.delay-inputs-inline {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.delay-inputs-inline .delay-field {
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.delay-inputs-inline .delay-field input {
+  width: 58px;
+}
+
+.delay-inputs-inline .delay-field span {
+  min-width: 0;
+}
+
+.plan-notify-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan-reminder-row td {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.plan-reminder-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(168, 130, 255, 0.1);
+  border: 1px solid rgba(168, 130, 255, 0.28);
+}
+
+.plan-reminder-panel .notify-note-input {
+  flex: 1;
+  min-width: 180px;
+  margin: 0;
+}
+
+.game-levels-collapsed {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+html[data-theme="light"] .plan-reminder-panel {
+  background: #f5f0ff;
+  border-color: #d4c4f0;
+}
+
 
 html[data-theme="light"] .kind-notify {
   color: #5b2d91 !important;

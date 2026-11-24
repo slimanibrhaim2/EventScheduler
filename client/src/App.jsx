@@ -254,15 +254,24 @@ function formatDelay({ delay_days = 0, delay_hours = 0, delay_minutes = 0 }) {
   return `after ${parts[0]}, ${parts[1]}, and ${parts[2]}`;
 }
 
+function randomDelayHM() {
+  const delay_hours = Math.floor(Math.random() * 24);
+  let delay_minutes = Math.floor(Math.random() * 60);
+  if (delay_hours === 0 && delay_minutes === 0) {
+    delay_minutes = Math.floor(Math.random() * 59) + 1;
+  }
+  return { delay_hours, delay_minutes };
+}
+
 function defaultStepDelay(index) {
   return {
     checked: true,
     delay_days: index === 0 ? 0 : index,
-    delay_hours: 0,
-    delay_minutes: index === 0 ? 30 : 0,
+    ...randomDelayHM(),
     time_value: "",
     notify_after_days: 0,
     notify_note: "",
+    notify_enabled: false,
   };
 }
 
@@ -780,6 +789,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
   const [selected, setSelected] = useState({});
   const [openPlan, setOpenPlan] = useState(null);
   const [expandedGameId, setExpandedGameId] = useState(null);
+  const [showGameLevelsId, setShowGameLevelsId] = useState(null);
   const planNameRef = useRef(null);
   const importFileRef = useRef(null);
   const [importGameId, setImportGameId] = useState("");
@@ -847,14 +857,16 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
       game.variables.forEach((variable, index) => {
         const step = full.steps.find((item) => item.variable_id === variable.id);
         if (step) {
+          const notifyDays = Number(step.notify_after_days) || 0;
           next[variable.id] = {
             checked: true,
             delay_days: step.delay_days,
             delay_hours: step.delay_hours,
             delay_minutes: step.delay_minutes,
             time_value: step.time_value || "",
-            notify_after_days: Number(step.notify_after_days) || 0,
+            notify_after_days: notifyDays,
             notify_note: step.notify_note || "",
+            notify_enabled: notifyDays > 0,
           };
         } else {
           next[variable.id] = { ...defaultStepDelay(index), checked: false };
@@ -936,8 +948,12 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
         delay_hours: Number(selected[variable.id]?.delay_hours) || 0,
         delay_minutes: Number(selected[variable.id]?.delay_minutes) || 0,
         time_value: clampTimeSpentInput(selected[variable.id]?.time_value || "").value,
-        notify_after_days: Math.max(0, Number(selected[variable.id]?.notify_after_days) || 0),
-        notify_note: String(selected[variable.id]?.notify_note || "").trim(),
+        notify_after_days: selected[variable.id]?.notify_enabled
+          ? Math.max(1, Number(selected[variable.id]?.notify_after_days) || 1)
+          : 0,
+        notify_note: selected[variable.id]?.notify_enabled
+          ? String(selected[variable.id]?.notify_note || "").trim()
+          : "",
         sort_order: index,
       }));
     try {
@@ -1162,113 +1178,154 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
           />
           {planNameError ? <p className="field-error">{planNameError}</p> : null}
           <p className="sub">Required. This name is how you pick the plan when adding jobs.</p>
+          <p className="sub plan-editor-hint">
+            Check Set reminder only on levels that need a Telegram note.
+          </p>
           <table className="plan-editor-table">
             <thead>
               <tr>
                 <th>Use</th>
                 <th>Level</th>
-                <th>Token / value</th>
-                <th>time_spent (sec)</th>
+                <th>Token</th>
+                <th>time_spent</th>
                 <th>Delay from request add</th>
-                <th>Notify after send</th>
+                <th>Reminder</th>
               </tr>
             </thead>
             <tbody>
               {selectedGame.variables.map((variable) => {
                 const step = selected[variable.id] || defaultStepDelay(0);
                 return (
-                  <tr key={variable.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={!!step.checked}
-                        onChange={(e) => {
-                          setSelected((prev) => ({
-                            ...prev,
-                            [variable.id]: { ...step, checked: e.target.checked },
-                          }));
-                        }}
-                      />
-                    </td>
-                    <td>{variable.name}</td>
-                    <td>
-                      <code>{variable.value}</code>
-                    </td>
-                    <td>
-                      <input
-                        className="time-value-input"
-                        value={step.time_value || ""}
-                        inputMode="numeric"
-                        maxLength={TIME_SPENT_MAX_DIGITS + 1}
-                        onChange={(e) => {
-                          const { value, truncated } = clampTimeSpentInput(e.target.value);
-                          if (truncated) {
-                            setMessage(`time_spent is limited to ${TIME_SPENT_MAX_DIGITS} digits (max ${TIME_SPENT_MAX}).`);
-                          }
-                          setSelected((prev) => ({
-                            ...prev,
-                            [variable.id]: { ...step, time_value: value },
-                          }));
-                        }}
-                        placeholder="e.g. 30000"
-                      />
-                    </td>
-                    <td>
-                      <div className="delay-inputs">
-                        <label className="delay-field">
-                          <input
-                            type="number"
-                            min="0"
-                            value={step.delay_days}
-                            onChange={(e) => updateStep(variable.id, { delay_days: e.target.value })}
-                          />
-                          <span>days</span>
-                        </label>
-                        <label className="delay-field">
-                          <input
-                            type="number"
-                            min="0"
-                            value={step.delay_hours}
-                            onChange={(e) => updateStep(variable.id, { delay_hours: e.target.value })}
-                          />
-                          <span>hours</span>
-                        </label>
-                        <label className="delay-field">
-                          <input
-                            type="number"
-                            min="0"
-                            value={step.delay_minutes}
-                            onChange={(e) => updateStep(variable.id, { delay_minutes: e.target.value })}
-                          />
-                          <span>minutes</span>
-                        </label>
-                      </div>
-                      <div className="sub delay-preview">{formatDelay(step)}</div>
-                    </td>
-                    <td>
-                      <div className="notify-fields">
-                        <label className="delay-field">
-                          <input
-                            type="number"
-                            min="0"
-                            max="3650"
-                            value={step.notify_after_days ?? 0}
-                            onChange={(e) =>
-                              updateStep(variable.id, { notify_after_days: e.target.value })
-                            }
-                          />
-                          <span>days</span>
-                        </label>
+                  <Fragment key={variable.id}>
+                    <tr className={step.checked ? "" : "plan-row-off"}>
+                      <td>
                         <input
-                          className="notify-note-input"
-                          value={step.notify_note || ""}
-                          onChange={(e) => updateStep(variable.id, { notify_note: e.target.value })}
-                          placeholder="Optional note for Telegram"
-                          disabled={!(Number(step.notify_after_days) > 0)}
+                          className="plan-check"
+                          type="checkbox"
+                          checked={!!step.checked}
+                          onChange={(e) => {
+                            setSelected((prev) => ({
+                              ...prev,
+                              [variable.id]: { ...step, checked: e.target.checked },
+                            }));
+                          }}
                         />
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td>
+                        <span className="plan-level-name">{variable.name}</span>
+                      </td>
+                      <td>
+                        <code>{variable.value}</code>
+                      </td>
+                      <td>
+                        <input
+                          className="time-value-input"
+                          value={step.time_value || ""}
+                          inputMode="numeric"
+                          maxLength={TIME_SPENT_MAX_DIGITS + 1}
+                          onChange={(e) => {
+                            const { value, truncated } = clampTimeSpentInput(e.target.value);
+                            if (truncated) {
+                              setMessage(
+                                `time_spent is limited to ${TIME_SPENT_MAX_DIGITS} digits (max ${TIME_SPENT_MAX}).`
+                              );
+                            }
+                            setSelected((prev) => ({
+                              ...prev,
+                              [variable.id]: { ...step, time_value: value },
+                            }));
+                          }}
+                          placeholder="e.g. 30000"
+                        />
+                      </td>
+                      <td>
+                        <div className="delay-inputs delay-inputs-inline">
+                          <label className="delay-field">
+                            <input
+                              type="number"
+                              min="0"
+                              value={step.delay_days}
+                              onChange={(e) =>
+                                updateStep(variable.id, { delay_days: e.target.value })
+                              }
+                            />
+                            <span>days</span>
+                          </label>
+                          <label className="delay-field">
+                            <input
+                              type="number"
+                              min="0"
+                              value={step.delay_hours}
+                              onChange={(e) =>
+                                updateStep(variable.id, { delay_hours: e.target.value })
+                              }
+                            />
+                            <span>hours</span>
+                          </label>
+                          <label className="delay-field">
+                            <input
+                              type="number"
+                              min="0"
+                              value={step.delay_minutes}
+                              onChange={(e) =>
+                                updateStep(variable.id, { delay_minutes: e.target.value })
+                              }
+                            />
+                            <span>minutes</span>
+                          </label>
+                        </div>
+                        <div className="sub delay-preview">{formatDelay(step)}</div>
+                      </td>
+                      <td>
+                        <label className="plan-notify-toggle">
+                          <input
+                            className="plan-check"
+                            type="checkbox"
+                            checked={Boolean(step.notify_enabled)}
+                            onChange={(e) => {
+                              const on = e.target.checked;
+                              updateStep(variable.id, {
+                                notify_enabled: on,
+                                notify_after_days: on
+                                  ? Math.max(1, Number(step.notify_after_days) || 5)
+                                  : 0,
+                                notify_note: on ? step.notify_note || "" : "",
+                              });
+                            }}
+                          />
+                          <span>Set reminder</span>
+                        </label>
+                      </td>
+                    </tr>
+                    {step.notify_enabled ? (
+                      <tr className="plan-reminder-row">
+                        <td colSpan={6}>
+                          <div className="plan-reminder-panel">
+                            <label className="delay-field">
+                              <input
+                                type="number"
+                                min="1"
+                                max="3650"
+                                value={step.notify_after_days || 5}
+                                onChange={(e) =>
+                                  updateStep(variable.id, { notify_after_days: e.target.value })
+                                }
+                              />
+                              <span>days after send</span>
+                            </label>
+                            <input
+                              className="notify-note-input"
+                              value={step.notify_note || ""}
+                              onChange={(e) =>
+                                updateStep(variable.id, { notify_note: e.target.value })
+                              }
+                              placeholder="Telegram note…"
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -1453,7 +1510,10 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                   <button
                     type="button"
                     className="game-title"
-                    onClick={() => setExpandedGameId(expanded ? null : game.id)}
+                    onClick={() => {
+                      setExpandedGameId(expanded ? null : game.id);
+                      if (expanded) setShowGameLevelsId(null);
+                    }}
                   >
                     <span className="game-title-row">
                       {game.photo_url ? (
@@ -1505,25 +1565,43 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                         <p className="game-notices-text">{game.notices}</p>
                       </div>
                     ) : null}
-                    <h3>Variables</h3>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Name</th>
-                          <th>Value</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {game.variables.map((variable) => (
-                          <tr key={variable.id}>
-                            <td>{variable.name}</td>
-                            <td>
-                              <code>{variable.value}</code>
-                            </td>
+                    <div className="request-block-head">
+                      <h3>Levels</h3>
+                      <button
+                        type="button"
+                        className={`btn ${showGameLevelsId === game.id ? "ghost" : "edit"}`}
+                        onClick={() =>
+                          setShowGameLevelsId((prev) => (prev === game.id ? null : game.id))
+                        }
+                      >
+                        {showGameLevelsId === game.id ? "Hide levels" : "Show levels"}
+                      </button>
+                    </div>
+                    {showGameLevelsId === game.id ? (
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Name</th>
+                            <th>Token</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {game.variables.map((variable) => (
+                            <tr key={variable.id}>
+                              <td>{variable.name}</td>
+                              <td>
+                                <code>{variable.value}</code>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <p className="sub game-levels-collapsed">
+                        {game.variables.length} level{game.variables.length === 1 ? "" : "s"} hidden —
+                        expand to view names and tokens.
+                      </p>
+                    )}
 
                     <h3>Plans</h3>
                     {gamePlans.length === 0 ? (
@@ -2231,8 +2309,12 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
         delay_hours: Number(selected[variable.id]?.delay_hours) || 0,
         delay_minutes: Number(selected[variable.id]?.delay_minutes) || 0,
         time_value: clampTimeSpentInput(selected[variable.id]?.time_value || "").value,
-        notify_after_days: Math.max(0, Number(selected[variable.id]?.notify_after_days) || 0),
-        notify_note: String(selected[variable.id]?.notify_note || "").trim(),
+        notify_after_days: selected[variable.id]?.notify_enabled
+          ? Math.max(1, Number(selected[variable.id]?.notify_after_days) || 1)
+          : 0,
+        notify_note: selected[variable.id]?.notify_enabled
+          ? String(selected[variable.id]?.notify_note || "").trim()
+          : "",
         sort_order: index,
       }));
     try {
@@ -2273,9 +2355,8 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
           aria-required="true"
         />
         {planNameError ? <p className="field-error">{planNameError}</p> : null}
-        <p className="sub">Required. This name is how you pick the plan when adding jobs.</p>
-        <p className="sub">
-          Optional notify: days after that level is sent + note → Telegram reminder.
+        <p className="sub plan-editor-hint">
+          Set reminder only where needed — note appears below that row.
         </p>
         <table className="plan-editor-table">
           <thead>
@@ -2285,106 +2366,138 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
               <th>Token</th>
               <th>time_spent</th>
               <th>Delay</th>
-              <th>Notify after send</th>
+              <th>Reminder</th>
             </tr>
           </thead>
           <tbody>
             {game.variables.map((variable) => {
               const step = selected[variable.id] || defaultStepDelay(0);
               return (
-                <tr key={variable.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={!!step.checked}
-                      onChange={(e) =>
-                        setSelected((prev) => ({
-                          ...prev,
-                          [variable.id]: { ...step, checked: e.target.checked },
-                        }))
-                      }
-                    />
-                  </td>
-                  <td>{variable.name}</td>
-                  <td>
-                    <code>{variable.value}</code>
-                  </td>
-                  <td>
-                    <input
-                      className="time-value-input"
-                      value={step.time_value || ""}
-                      inputMode="numeric"
-                      maxLength={TIME_SPENT_MAX_DIGITS + 1}
-                      onChange={(e) => {
-                        const { value, truncated } = clampTimeSpentInput(e.target.value);
-                        if (truncated) {
-                          setMessage(
-                            `time_spent is limited to ${TIME_SPENT_MAX_DIGITS} digits (max ${TIME_SPENT_MAX}).`
-                          );
-                        }
-                        setSelected((prev) => ({
-                          ...prev,
-                          [variable.id]: { ...step, time_value: value },
-                        }));
-                      }}
-                    />
-                  </td>
-                  <td>
-                    <div className="delay-inputs">
-                      <label className="delay-field">
-                        <input
-                          type="number"
-                          min="0"
-                          value={step.delay_days}
-                          onChange={(e) => updateStep(variable.id, { delay_days: e.target.value })}
-                        />
-                        <span>days</span>
-                      </label>
-                      <label className="delay-field">
-                        <input
-                          type="number"
-                          min="0"
-                          value={step.delay_hours}
-                          onChange={(e) => updateStep(variable.id, { delay_hours: e.target.value })}
-                        />
-                        <span>hours</span>
-                      </label>
-                      <label className="delay-field">
-                        <input
-                          type="number"
-                          min="0"
-                          value={step.delay_minutes}
-                          onChange={(e) => updateStep(variable.id, { delay_minutes: e.target.value })}
-                        />
-                        <span>minutes</span>
-                      </label>
-                    </div>
-                    <div className="sub delay-preview">{formatDelay(step)}</div>
-                  </td>
-                  <td>
-                    <div className="notify-fields">
-                      <label className="delay-field">
-                        <input
-                          type="number"
-                          min="0"
-                          max="3650"
-                          value={step.notify_after_days ?? 0}
-                          onChange={(e) =>
-                            updateStep(variable.id, { notify_after_days: e.target.value })
-                          }
-                        />
-                        <span>days</span>
-                      </label>
+                <Fragment key={variable.id}>
+                  <tr className={step.checked ? "" : "plan-row-off"}>
+                    <td>
                       <input
-                        className="notify-note-input"
-                        value={step.notify_note || ""}
-                        onChange={(e) => updateStep(variable.id, { notify_note: e.target.value })}
-                        placeholder="Optional note for Telegram"
-                        disabled={!(Number(step.notify_after_days) > 0)}
+                        className="plan-check"
+                        type="checkbox"
+                        checked={!!step.checked}
+                        onChange={(e) =>
+                          setSelected((prev) => ({
+                            ...prev,
+                            [variable.id]: { ...step, checked: e.target.checked },
+                          }))
+                        }
                       />
-                    </div>
-                  </td>
-                </tr>
+                    </td>
+                    <td>
+                      <span className="plan-level-name">{variable.name}</span>
+                    </td>
+                    <td>
+                      <code>{variable.value}</code>
+                    </td>
+                    <td>
+                      <input
+                        className="time-value-input"
+                        value={step.time_value || ""}
+                        inputMode="numeric"
+                        maxLength={TIME_SPENT_MAX_DIGITS + 1}
+                        onChange={(e) => {
+                          const { value, truncated } = clampTimeSpentInput(e.target.value);
+                          if (truncated) {
+                            setMessage(
+                              `time_spent is limited to ${TIME_SPENT_MAX_DIGITS} digits (max ${TIME_SPENT_MAX}).`
+                            );
+                          }
+                          setSelected((prev) => ({
+                            ...prev,
+                            [variable.id]: { ...step, time_value: value },
+                          }));
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <div className="delay-inputs delay-inputs-inline">
+                        <label className="delay-field">
+                          <input
+                            type="number"
+                            min="0"
+                            value={step.delay_days}
+                            onChange={(e) => updateStep(variable.id, { delay_days: e.target.value })}
+                          />
+                          <span>days</span>
+                        </label>
+                        <label className="delay-field">
+                          <input
+                            type="number"
+                            min="0"
+                            value={step.delay_hours}
+                            onChange={(e) => updateStep(variable.id, { delay_hours: e.target.value })}
+                          />
+                          <span>hours</span>
+                        </label>
+                        <label className="delay-field">
+                          <input
+                            type="number"
+                            min="0"
+                            value={step.delay_minutes}
+                            onChange={(e) =>
+                              updateStep(variable.id, { delay_minutes: e.target.value })
+                            }
+                          />
+                          <span>minutes</span>
+                        </label>
+                      </div>
+                      <div className="sub delay-preview">{formatDelay(step)}</div>
+                    </td>
+                    <td>
+                      <label className="plan-notify-toggle">
+                        <input
+                          className="plan-check"
+                          type="checkbox"
+                          checked={Boolean(step.notify_enabled)}
+                          onChange={(e) => {
+                            const on = e.target.checked;
+                            updateStep(variable.id, {
+                              notify_enabled: on,
+                              notify_after_days: on
+                                ? Math.max(1, Number(step.notify_after_days) || 5)
+                                : 0,
+                              notify_note: on ? step.notify_note || "" : "",
+                            });
+                          }}
+                        />
+                        <span>Set reminder</span>
+                      </label>
+                    </td>
+                  </tr>
+                  {step.notify_enabled ? (
+                    <tr className="plan-reminder-row">
+                      <td colSpan={6}>
+                        <div className="plan-reminder-panel">
+                          <label className="delay-field">
+                            <input
+                              type="number"
+                              min="1"
+                              max="3650"
+                              value={step.notify_after_days || 5}
+                              onChange={(e) =>
+                                updateStep(variable.id, { notify_after_days: e.target.value })
+                              }
+                            />
+                            <span>days after send</span>
+                          </label>
+                          <input
+                            className="notify-note-input"
+                            value={step.notify_note || ""}
+                            onChange={(e) =>
+                              updateStep(variable.id, { notify_note: e.target.value })
+                            }
+                            placeholder="Telegram note…"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
               );
             })}
           </tbody>
@@ -3548,7 +3661,29 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                   <td>
                     <span className={`kind-tag kind-${kind}`}>{task}</span>
                     {kind === "notify" && job.body ? (
-                      <div className="sub account-notes">{job.body}</div>
+                      <div className="sub account-notes">
+                        {(() => {
+                          try {
+                            const parsed = JSON.parse(job.body);
+                            if (parsed && typeof parsed === "object") {
+                              const days = Number(parsed.after_days) || 0;
+                              const level = parsed.level || "";
+                              const note = parsed.note || "";
+                              return [
+                                days > 0
+                                  ? `${days} day${days === 1 ? "" : "s"} after ${level || "event"}`
+                                  : null,
+                                note || null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ");
+                            }
+                          } catch {
+                            // plain text
+                          }
+                          return job.body;
+                        })()}
+                      </div>
                     ) : null}
                   </td>
                   <td>

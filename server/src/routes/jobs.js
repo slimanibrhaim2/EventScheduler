@@ -648,7 +648,13 @@ router.post("/from-plan", async (req, res) => {
               method: "NOTIFY",
               url: "internal://telegram-reminder",
               headers: {},
-              body: notifyNote || `Reminder ${notifyAfterDays} day${notifyAfterDays === 1 ? "" : "s"} after ${step.variable_name}`,
+              body: JSON.stringify({
+                after_days: notifyAfterDays,
+                level: step.variable_name,
+                note:
+                  notifyNote ||
+                  `Reminder ${notifyAfterDays} day${notifyAfterDays === 1 ? "" : "s"} after ${step.variable_name}`,
+              }),
             },
             runAt: remindAt,
             proxy_id: null,

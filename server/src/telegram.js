@@ -33,6 +33,18 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;");
 }
 
+function brandHeader(titleEmoji, title) {
+  return [
+    `🗓️ <b>Event Scheduler</b>`,
+    `${titleEmoji} <b>${title}</b>`,
+    "──────────────",
+  ];
+}
+
+function withBrand(titleEmoji, title, lines) {
+  return [...brandHeader(titleEmoji, title), ...lines.filter(Boolean)].join("\n");
+}
+
 async function sendTelegramMessage(token, chatId, text, parseMode = null) {
   const url = `https://api.telegram.org/bot${token}/sendMessage`;
   const payload = {
@@ -77,6 +89,24 @@ function formatBodyForTelegram(raw) {
   return text;
 }
 
+function parseReminderPayload(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object") {
+      return {
+        after_days: Math.max(0, Number(parsed.after_days) || 0),
+        level: String(parsed.level || "").trim(),
+        note: String(parsed.note || "").trim(),
+      };
+    }
+  } catch {
+    // plain-text note from older jobs
+  }
+  return { after_days: 0, level: "", note: text };
+}
+
 async function notifyJobFailure(job, detail, extras = {}) {
   if (!job?.user_id) return;
   const fullName = String(job.name || "").trim();
@@ -104,18 +134,20 @@ async function notifyJobFailure(job, detail, extras = {}) {
     extras.responseBody != null ? extras.responseBody : ""
   );
 
-  const lines = [
-    "❌ <b>Request failed</b>",
-    `Account: <code>${escapeHtml(account)}</code>`,
-    task ? `Task: ${escapeHtml(task)}` : null,
-    `Request: ${escapeHtml(requestLabel)}`,
-    `Status: ${escapeHtml(statusLabel)}`,
-    "Response:",
+  const message = withBrand("❌", "Request failed", [
+    `👤 <b>Account</b>`,
+    `<code>${escapeHtml(account)}</code>`,
+    "",
+    task ? `📌 <b>Task:</b> ${escapeHtml(task)}` : null,
+    `📨 <b>Request:</b> ${escapeHtml(requestLabel)}`,
+    `⚠️ <b>Status:</b> ${escapeHtml(statusLabel)}`,
+    "",
+    `📄 <b>Response</b>`,
     `<pre>${escapeHtml(responseBody)}</pre>`,
-  ].filter(Boolean);
+  ]);
 
   try {
-    await notifyUserTelegram(job.user_id, lines.join("\n"), "HTML");
+    await notifyUserTelegram(job.user_id, message, "HTML");
   } catch (err) {
     console.error("telegram notify error:", err.message);
   }
@@ -126,22 +158,59 @@ async function notifyPlanReminder(job) {
   const fullName = String(job.name || "").trim();
   const parts = fullName.split(" · ");
   const account = parts[0].trim() || fullName || `job #${job.id}`;
-  const level =
+  const levelFromName =
     parts.length > 2
       ? parts.slice(2).join(" · ").trim()
       : parts.length > 1
         ? parts.slice(1).join(" · ").replace(/^Reminder\s*·?\s*/i, "").trim()
         : "";
-  const note = String(job.body || "").trim() || "(no note)";
 
-  const lines = [
-    "🔔 <b>Plan reminder</b>",
-    `Account: <code>${escapeHtml(account)}</code>`,
-    level ? `After: ${escapeHtml(level)}` : null,
-    `Note: ${escapeHtml(note)}`,
-  ].filter(Boolean);
+  const payload = parseReminderPayload(job.body);
+  let afterDays = payload?.after_days || 0;
+  let level = payload?.level || levelFromName;
+  let note = payload?.note || "";
 
-  return notifyUserTelegram(job.user_id, lines.join("\n"), "HTML");
+  if ((!afterDays || !level) && job.plan_step_id) {
+    try {
+      const stepResult = await query(
+        `SELECT s.notify_after_days, s.notify_note, v.name AS variable_name
+         FROM plan_steps s
+         LEFT JOIN game_variables v ON v.id = s.variable_id
+         WHERE s.id = $1`,
+        [job.plan_step_id]
+      );
+      const step = stepResult.rows[0];
+      if (step) {
+        if (!afterDays) afterDays = Math.max(0, Number(step.notify_after_days) || 0);
+        if (!level) level = String(step.variable_name || "").trim();
+        if (!note) note = String(step.notify_note || "").trim();
+      }
+    } catch (err) {
+      console.error("telegram reminder lookup error:", err.message);
+    }
+  }
+
+  if (!note) note = "(no note)";
+  const daysLabel =
+    afterDays > 0
+      ? `${afterDays} day${afterDays === 1 ? "" : "s"}`
+      : "the scheduled delay";
+
+  const triggerLine = level
+    ? `This reminder was sent <b>${escapeHtml(daysLabel)}</b> after <b>${escapeHtml(level)}</b>.`
+    : `This reminder was sent <b>${escapeHtml(daysLabel)}</b> after the event.`;
+
+  const message = withBrand("🔔", "Plan reminder", [
+    `👤 <b>Account</b>`,
+    `<code>${escapeHtml(account)}</code>`,
+    "",
+    `⏱️ ${triggerLine}`,
+    "",
+    `📝 <b>Note</b>`,
+    escapeHtml(note),
+  ]);
+
+  return notifyUserTelegram(job.user_id, message, "HTML");
 }
 
 async function maybeNotifyBatchFinished(job) {
@@ -164,9 +233,13 @@ async function maybeNotifyBatchFinished(job) {
        SPLIT_PART(MIN(j.name), ' · ', 1) AS account_name,
        MIN(g.name) AS game_name,
        MIN(pl.name) AS plan_name,
-       COUNT(*)::int AS job_count,
-       COUNT(*) FILTER (WHERE j.status = 'done')::int AS done_count,
-       COUNT(*) FILTER (WHERE j.status = 'failed')::int AS failed_count
+       COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify')::int AS job_count,
+       COUNT(*) FILTER (
+         WHERE COALESCE(j.request_kind, '') <> 'notify' AND j.status = 'done'
+       )::int AS done_count,
+       COUNT(*) FILTER (
+         WHERE COALESCE(j.request_kind, '') <> 'notify' AND j.status = 'failed'
+       )::int AS failed_count
      FROM jobs j
      LEFT JOIN games g ON g.id = j.game_id
      LEFT JOIN plans pl ON pl.id = j.plan_id
@@ -184,24 +257,23 @@ async function maybeNotifyBatchFinished(job) {
   const failed = Number(row.failed_count) || 0;
   const done = Number(row.done_count) || 0;
   const total = Number(row.job_count) || done + failed;
-  // Celebrate by default; only use ❌ when failures outnumber successes.
-  const title =
-    failed > done
-      ? "❌ <b>Account finished</b>"
-      : "🎉 ✅ <b>Account finished</b>";
+  const titleEmoji = failed > done ? "❌" : "🎉";
+  const title = failed > done ? "Account finished" : "Account finished";
 
-  const lines = [
-    title,
-    `Account: <code>${escapeHtml(account)}</code>`,
-    row.game_name ? `Game: ${escapeHtml(row.game_name)}` : null,
-    row.plan_name ? `Plan: ${escapeHtml(row.plan_name)}` : null,
-    `Jobs: ${total} total`,
+  const message = withBrand(titleEmoji, title, [
+    `👤 <b>Account</b>`,
+    `<code>${escapeHtml(account)}</code>`,
+    "",
+    row.game_name ? `🎮 <b>Game:</b> ${escapeHtml(row.game_name)}` : null,
+    row.plan_name ? `📋 <b>Plan:</b> ${escapeHtml(row.plan_name)}` : null,
+    "",
+    `📊 <b>Jobs:</b> ${total} total`,
     `✅ Ok: ${done}`,
     `❌ Failed: ${failed}`,
-  ].filter(Boolean);
+  ]);
 
   try {
-    await notifyUserTelegram(job.user_id, lines.join("\n"), "HTML");
+    await notifyUserTelegram(job.user_id, message, "HTML");
   } catch (err) {
     console.error("telegram finish notify error:", err.message);
   }
@@ -215,4 +287,5 @@ module.exports = {
   notifyJobFailure,
   notifyPlanReminder,
   maybeNotifyBatchFinished,
+  withBrand,
 };

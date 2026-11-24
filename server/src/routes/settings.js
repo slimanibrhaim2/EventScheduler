@@ -85,7 +85,14 @@ router.post("/telegram-test", async (req, res) => {
     await sendTelegramMessage(
       token,
       chatId,
-      "Event Scheduler — Telegram test OK.\nFailed requests will notify this chat."
+      [
+        "🗓️ <b>Event Scheduler</b>",
+        "✅ <b>Telegram connected</b>",
+        "──────────────",
+        "Your alerts are ready.",
+        "You will get reminders, failures, and account-finished messages here.",
+      ].join("\n"),
+      "HTML"
     );
     res.json({ ok: true });
   } catch (err) {
