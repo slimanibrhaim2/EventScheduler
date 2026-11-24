@@ -84,6 +84,8 @@ CREATE TABLE IF NOT EXISTS plan_steps (
   delay_hours INTEGER NOT NULL DEFAULT 0,
   delay_minutes INTEGER NOT NULL DEFAULT 0,
   time_value TEXT NOT NULL DEFAULT '',
+  notify_after_days INTEGER NOT NULL DEFAULT 0,
+  notify_note TEXT NOT NULL DEFAULT '',
   run_at TIMESTAMPTZ,
   sort_order INTEGER NOT NULL DEFAULT 0
 );

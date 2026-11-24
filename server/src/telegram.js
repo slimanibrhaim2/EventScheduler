@@ -121,14 +121,39 @@ async function notifyJobFailure(job, detail, extras = {}) {
   }
 }
 
+async function notifyPlanReminder(job) {
+  if (!job?.user_id) return false;
+  const fullName = String(job.name || "").trim();
+  const parts = fullName.split(" · ");
+  const account = parts[0].trim() || fullName || `job #${job.id}`;
+  const level =
+    parts.length > 2
+      ? parts.slice(2).join(" · ").trim()
+      : parts.length > 1
+        ? parts.slice(1).join(" · ").replace(/^Reminder\s*·?\s*/i, "").trim()
+        : "";
+  const note = String(job.body || "").trim() || "(no note)";
+
+  const lines = [
+    "🔔 <b>Plan reminder</b>",
+    `Account: <code>${escapeHtml(account)}</code>`,
+    level ? `After: ${escapeHtml(level)}` : null,
+    `Note: ${escapeHtml(note)}`,
+  ].filter(Boolean);
+
+  return notifyUserTelegram(job.user_id, lines.join("\n"), "HTML");
+}
+
 async function maybeNotifyBatchFinished(job) {
   if (!job?.user_id || !job?.batch_id) return;
+  if (String(job.request_kind || "").toLowerCase() === "notify") return;
 
   const pending = await query(
     `SELECT COUNT(*)::int AS others
      FROM jobs
      WHERE batch_id = $1
        AND id <> $2
+       AND COALESCE(request_kind, '') <> 'notify'
        AND status NOT IN ('done', 'failed')`,
     [job.batch_id, job.id]
   );
@@ -188,5 +213,6 @@ module.exports = {
   sendTelegramMessage,
   notifyUserTelegram,
   notifyJobFailure,
+  notifyPlanReminder,
   maybeNotifyBatchFinished,
 };

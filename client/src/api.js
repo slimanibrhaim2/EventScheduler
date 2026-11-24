@@ -89,6 +89,8 @@ export const api = {
       if (opts.offset != null) params.set("offset", String(opts.offset));
       if (opts.dateFrom) params.set("date_from", opts.dateFrom);
       if (opts.dateTo) params.set("date_to", opts.dateTo);
+      if (opts.account) params.set("account", opts.account);
+      if (opts.sort) params.set("sort", opts.sort);
     }
     const qs = params.toString();
     return request(`/api/jobs/accounts/active${qs ? `?${qs}` : ""}`);

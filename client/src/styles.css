@@ -1430,6 +1430,34 @@ html[data-theme="light"] .dropzone-filename {
   border-color: rgba(224, 180, 90, 0.35);
 }
 
+.kind-notify {
+  color: #d4b6ff;
+  background: rgba(168, 130, 255, 0.14);
+  border-color: rgba(168, 130, 255, 0.4);
+}
+
+.notify-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.notify-note-input {
+  width: 100%;
+  min-width: 140px;
+}
+
+.plan-editor-table {
+  width: 100%;
+}
+
+html[data-theme="light"] .kind-notify {
+  color: #5b2d91 !important;
+  background: #f0e8ff !important;
+  border-color: #b39ddb !important;
+}
+
 .status-cell {
   display: inline-flex;
   align-items: center;

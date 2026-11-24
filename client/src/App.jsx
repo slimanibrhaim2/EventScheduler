@@ -261,7 +261,16 @@ function defaultStepDelay(index) {
     delay_hours: 0,
     delay_minutes: index === 0 ? 30 : 0,
     time_value: "",
+    notify_after_days: 0,
+    notify_note: "",
   };
+}
+
+function formatNotifyAfter(step) {
+  const days = Math.max(0, Number(step?.notify_after_days) || 0);
+  if (days <= 0) return null;
+  const note = String(step?.notify_note || "").trim();
+  return `Notify after ${days} day${days === 1 ? "" : "s"}${note ? ` · ${note}` : ""}`;
 }
 
 const TIME_SPENT_MAX_DIGITS = 6;
@@ -430,6 +439,8 @@ function planToSharePayload(full) {
       delay_hours: Number(step.delay_hours) || 0,
       delay_minutes: Number(step.delay_minutes) || 0,
       time_value: step.time_value || "",
+      notify_after_days: Number(step.notify_after_days) || 0,
+      notify_note: step.notify_note || "",
       sort_order: Number(step.sort_order) || 0,
     })),
   };
@@ -461,6 +472,8 @@ function stepsFromSharePayload(game, data) {
       delay_hours: Number(step.delay_hours) || 0,
       delay_minutes: Number(step.delay_minutes) || 0,
       time_value: step.time_value || "",
+      notify_after_days: Number(step.notify_after_days) || 0,
+      notify_note: step.notify_note || "",
       sort_order: Number.isFinite(step.sort_order) ? step.sort_order : index,
     });
   }
@@ -840,6 +853,8 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
             delay_hours: step.delay_hours,
             delay_minutes: step.delay_minutes,
             time_value: step.time_value || "",
+            notify_after_days: Number(step.notify_after_days) || 0,
+            notify_note: step.notify_note || "",
           };
         } else {
           next[variable.id] = { ...defaultStepDelay(index), checked: false };
@@ -921,6 +936,8 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
         delay_hours: Number(selected[variable.id]?.delay_hours) || 0,
         delay_minutes: Number(selected[variable.id]?.delay_minutes) || 0,
         time_value: clampTimeSpentInput(selected[variable.id]?.time_value || "").value,
+        notify_after_days: Math.max(0, Number(selected[variable.id]?.notify_after_days) || 0),
+        notify_note: String(selected[variable.id]?.notify_note || "").trim(),
         sort_order: index,
       }));
     try {
@@ -983,6 +1000,8 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
         delay_hours: Number(step.delay_hours) || 0,
         delay_minutes: Number(step.delay_minutes) || 0,
         time_value: step.time_value || "",
+        notify_after_days: Number(step.notify_after_days) || 0,
+        notify_note: step.notify_note || "",
         sort_order: Number.isFinite(step.sort_order) ? step.sort_order : index,
       }));
       const created = await api.createPlan({
@@ -1117,7 +1136,8 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
             </h2>
             <p className="sub">
               Delays are relative. Press Calculate at the bottom to rebuild time_spent from delays — skipped days
-              between levels still add to the total. Manual edits stay until you calculate again. Max 6 digits.
+              between levels still add to the total. Optional: set Notify after days + note to get a Telegram
+              reminder that many days after that level is sent.
             </p>
           </div>
           <button className="btn ghost" type="button" onClick={goList}>
@@ -1142,7 +1162,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
           />
           {planNameError ? <p className="field-error">{planNameError}</p> : null}
           <p className="sub">Required. This name is how you pick the plan when adding jobs.</p>
-          <table>
+          <table className="plan-editor-table">
             <thead>
               <tr>
                 <th>Use</th>
@@ -1150,6 +1170,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                 <th>Token / value</th>
                 <th>time_spent (sec)</th>
                 <th>Delay from request add</th>
+                <th>Notify after send</th>
               </tr>
             </thead>
             <tbody>
@@ -1224,6 +1245,29 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                       </div>
                       <div className="sub delay-preview">{formatDelay(step)}</div>
                     </td>
+                    <td>
+                      <div className="notify-fields">
+                        <label className="delay-field">
+                          <input
+                            type="number"
+                            min="0"
+                            max="3650"
+                            value={step.notify_after_days ?? 0}
+                            onChange={(e) =>
+                              updateStep(variable.id, { notify_after_days: e.target.value })
+                            }
+                          />
+                          <span>days</span>
+                        </label>
+                        <input
+                          className="notify-note-input"
+                          value={step.notify_note || ""}
+                          onChange={(e) => updateStep(variable.id, { notify_note: e.target.value })}
+                          placeholder="Optional note for Telegram"
+                          disabled={!(Number(step.notify_after_days) > 0)}
+                        />
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -1257,7 +1301,10 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
             <h2>
               {openPlan.name} · {openPlan.game_name}
             </h2>
-            <p className="sub">These delays start when a request using this plan is added.</p>
+            <p className="sub">
+              These delays start when a request using this plan is added. Notify rows send Telegram after the
+              level is scheduled to send.
+            </p>
           </div>
           <div className="actions tight">
             <button className="btn edit" type="button" onClick={() => startEditPlan(openPlan)}>
@@ -1285,6 +1332,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                     <th>Token / value</th>
                     <th>time_spent</th>
                     <th>When</th>
+                    <th>Notify</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1296,6 +1344,13 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                       </td>
                       <td>{step.time_value || "—"}</td>
                       <td>{formatDelay(step)}</td>
+                      <td>
+                        {formatNotifyAfter(step) ? (
+                          <span className="sub account-notes">{formatNotifyAfter(step)}</span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -2176,6 +2231,8 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
         delay_hours: Number(selected[variable.id]?.delay_hours) || 0,
         delay_minutes: Number(selected[variable.id]?.delay_minutes) || 0,
         time_value: clampTimeSpentInput(selected[variable.id]?.time_value || "").value,
+        notify_after_days: Math.max(0, Number(selected[variable.id]?.notify_after_days) || 0),
+        notify_note: String(selected[variable.id]?.notify_note || "").trim(),
         sort_order: index,
       }));
     try {
@@ -2217,8 +2274,10 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
         />
         {planNameError ? <p className="field-error">{planNameError}</p> : null}
         <p className="sub">Required. This name is how you pick the plan when adding jobs.</p>
-        <p className="sub">Filled once at start. Edits stay until you press Calculate. Max 6 digits.</p>
-        <table>
+        <p className="sub">
+          Optional notify: days after that level is sent + note → Telegram reminder.
+        </p>
+        <table className="plan-editor-table">
           <thead>
             <tr>
               <th>Use</th>
@@ -2226,6 +2285,7 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
               <th>Token</th>
               <th>time_spent</th>
               <th>Delay</th>
+              <th>Notify after send</th>
             </tr>
           </thead>
           <tbody>
@@ -2300,6 +2360,29 @@ function InlinePlanCreator({ game, settings, onCancel, onCreated, setError, setM
                       </label>
                     </div>
                     <div className="sub delay-preview">{formatDelay(step)}</div>
+                  </td>
+                  <td>
+                    <div className="notify-fields">
+                      <label className="delay-field">
+                        <input
+                          type="number"
+                          min="0"
+                          max="3650"
+                          value={step.notify_after_days ?? 0}
+                          onChange={(e) =>
+                            updateStep(variable.id, { notify_after_days: e.target.value })
+                          }
+                        />
+                        <span>days</span>
+                      </label>
+                      <input
+                        className="notify-note-input"
+                        value={step.notify_note || ""}
+                        onChange={(e) => updateStep(variable.id, { notify_note: e.target.value })}
+                        placeholder="Optional note for Telegram"
+                        disabled={!(Number(step.notify_after_days) > 0)}
+                      />
+                    </div>
                   </td>
                 </tr>
               );
@@ -2747,6 +2830,7 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
                   <th>Token</th>
                   <th>time_spent</th>
                   <th>When</th>
+                  <th>Notify</th>
                 </tr>
               </thead>
               <tbody>
@@ -2758,6 +2842,13 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
                     </td>
                     <td>{step.time_value || "—"}</td>
                     <td>{formatDelay(step)}</td>
+                    <td>
+                      {formatNotifyAfter(step) ? (
+                        <span className="sub account-notes">{formatNotifyAfter(step)}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -3027,6 +3118,12 @@ function jobKind(job) {
 function jobTaskLabel(jobOrRun) {
   const kind = jobOrRun.request_kind || jobKind(jobOrRun);
   if (kind === "session") return "session";
+  if (kind === "notify") {
+    const fullName = jobOrRun.name || jobOrRun.job_name || "";
+    const parts = String(fullName).split(" · ");
+    const level = parts.length > 2 ? parts.slice(2).join(" · ").trim() : "";
+    return level ? `reminder · ${level}` : "reminder";
+  }
   const fullName = jobOrRun.name || jobOrRun.job_name || "";
   const parts = String(fullName).split(" · ");
   if (parts.length > 1) {
@@ -3450,6 +3547,9 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                   </td>
                   <td>
                     <span className={`kind-tag kind-${kind}`}>{task}</span>
+                    {kind === "notify" && job.body ? (
+                      <div className="sub account-notes">{job.body}</div>
+                    ) : null}
                   </td>
                   <td>
                     <DateTimeCell value={job.run_at} />
@@ -3457,7 +3557,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                   <td>
                     <div className="status-cell">
                       <span className={`status ${job.status}`}>{job.status}</span>
-                      {finished && (
+                      {finished && kind !== "notify" && (
                         <span className="info-tip" tabIndex={0}>
                           !
                           <span className="info-tip-panel">
@@ -3631,10 +3731,18 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
   const [hasMore, setHasMore] = useState(false);
   const [gameFilter, setGameFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("today");
+  const [accountSearch, setAccountSearch] = useState("");
+  const [accountQuery, setAccountQuery] = useState("");
+  const [sortDir, setSortDir] = useState("desc");
   const accountsLenRef = useRef(0);
   accountsLenRef.current = accounts.length;
 
   const gameOptions = useMemo(() => gameSelectOptions(games), [games]);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setAccountQuery(accountSearch.trim()), 250);
+    return () => window.clearTimeout(id);
+  }, [accountSearch]);
 
   const queryOpts = useMemo(() => {
     const bounds = dateFilterBounds(dateFilter);
@@ -3642,8 +3750,10 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
       gameId: gameFilter || undefined,
       dateFrom: bounds.dateFrom,
       dateTo: bounds.dateTo,
+      account: accountQuery || undefined,
+      sort: sortDir,
     };
-  }, [gameFilter, dateFilter]);
+  }, [gameFilter, dateFilter, accountQuery, sortDir]);
 
   const loadAccounts = async ({
     silent = false,
@@ -3692,10 +3802,16 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(account);
     }
-    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [accounts]);
+    const entries = [...map.entries()];
+    entries.sort((a, b) =>
+      sortDir === "asc" ? a[0].localeCompare(b[0]) : b[0].localeCompare(a[0])
+    );
+    return entries;
+  }, [accounts, sortDir]);
 
-  const hasFilters = Boolean(gameFilter || (dateFilter && dateFilter !== "all"));
+  const hasFilters = Boolean(
+    gameFilter || accountQuery || (dateFilter && dateFilter !== "all") || sortDir !== "desc"
+  );
 
   return (
     <section className="panel">
@@ -3717,6 +3833,14 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
       </div>
       <div className="panel-body">
         <div className="filters">
+          <div>
+            <label>Account</label>
+            <input
+              value={accountSearch}
+              onChange={(e) => setAccountSearch(e.target.value)}
+              placeholder="Search accounts…"
+            />
+          </div>
           <SearchableSelect
             label="Game"
             value={gameFilter}
@@ -3734,6 +3858,13 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
               <option value="all">All dates</option>
             </select>
           </div>
+          <div>
+            <label>Sort</label>
+            <select value={sortDir} onChange={(e) => setSortDir(e.target.value)}>
+              <option value="desc">Newest first</option>
+              <option value="asc">Oldest first</option>
+            </select>
+          </div>
         </div>
         {hasFilters && (
           <div className="actions tight filter-actions">
@@ -3743,6 +3874,9 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
               onClick={() => {
                 setGameFilter("");
                 setDateFilter("today");
+                setAccountSearch("");
+                setAccountQuery("");
+                setSortDir("desc");
               }}
             >
               Clear filters

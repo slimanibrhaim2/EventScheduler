@@ -2,7 +2,11 @@ const cron = require("node-cron");
 const axios = require("axios");
 const { query } = require("./db");
 const { axiosProxyConfig } = require("./proxyAgent");
-const { notifyJobFailure, maybeNotifyBatchFinished } = require("./telegram");
+const {
+  notifyJobFailure,
+  notifyPlanReminder,
+  maybeNotifyBatchFinished,
+} = require("./telegram");
 const { deleteJobsAndOrphanProxies } = require("./cleanupFinished");
 
 const BODY_LIMIT = 1_000_000;
@@ -138,7 +142,43 @@ async function finishJobFailure(job, errorText, responseBody) {
  * Stops immediately after the first successful HTTP response — never sends the
  * remaining attempts if try #1 (or #2) already worked.
  */
+async function finishNotifyJob(job) {
+  try {
+    const sent = await notifyPlanReminder(job);
+    const preview = sent
+      ? "Telegram reminder sent"
+      : "Reminder due — Telegram not configured or disabled";
+    await insertJobRun(job, {
+      ok: true,
+      statusCode: sent ? 200 : 204,
+      preview,
+      body: preview,
+      headers: {},
+      error: null,
+    });
+    await query(`UPDATE jobs SET status = 'done', updated_at = NOW() WHERE id = $1`, [
+      job.id,
+    ]);
+  } catch (err) {
+    const detail = err.message || "Telegram reminder failed";
+    await insertJobRun(job, {
+      ok: false,
+      error: detail,
+      preview: detail,
+      body: detail,
+    });
+    await query(`UPDATE jobs SET status = 'failed', updated_at = NOW() WHERE id = $1`, [
+      job.id,
+    ]);
+  }
+}
+
 async function executeJob(job) {
+  if (String(job.request_kind || "").toLowerCase() === "notify") {
+    await finishNotifyJob(job);
+    return;
+  }
+
   const proxy = await loadProxy(job);
   let lastError = null;
   let attempts = 0;

@@ -194,6 +194,7 @@ router.get("/", async (req, res) => {
     j.id, j.name, j.method, j.url, j.run_at, j.status,
     j.proxy_id, j.user_id, j.game_id, j.plan_id, j.plan_step_id, j.batch_id,
     j.request_kind, j.notes, j.created_at, j.updated_at,
+    CASE WHEN j.request_kind = 'notify' THEN j.body ELSE NULL END AS body,
     p.name AS proxy_name, g.name AS game_name, pl.name AS plan_name,
     COALESCE(
       j.request_kind,
@@ -635,6 +636,33 @@ router.post("/from-plan", async (req, res) => {
           notes: accountNotes,
         })
       );
+
+      const notifyAfterDays = Math.max(0, Math.floor(Number(step.notify_after_days) || 0));
+      const notifyNote = String(step.notify_note || "").trim();
+      if (notifyAfterDays > 0) {
+        const remindAt = new Date(eventAt.getTime() + notifyAfterDays * 24 * 60 * 60 * 1000);
+        created.push(
+          await insertJob({
+            name: `${accountName} · Reminder · ${step.variable_name}`,
+            filled: {
+              method: "NOTIFY",
+              url: "internal://telegram-reminder",
+              headers: {},
+              body: notifyNote || `Reminder ${notifyAfterDays} day${notifyAfterDays === 1 ? "" : "s"} after ${step.variable_name}`,
+            },
+            runAt: remindAt,
+            proxy_id: null,
+            user_id: userId,
+            game_id,
+            plan_id,
+            plan_step_id: step.id,
+            batch_id: batchId,
+            request_kind: "notify",
+            notes: accountNotes,
+          })
+        );
+      }
+
       if (nextEventToken) lastEventToken = nextEventToken;
       lastEventDay = day;
       previousAt = eventAt;
@@ -651,16 +679,24 @@ router.post("/from-plan", async (req, res) => {
 router.get("/accounts/active", async (req, res) => {
   const limit = clampPage(req.query.limit, 15, 100) || 15;
   const offset = clampPage(req.query.offset, 0, 1_000_000);
+  const sortDir = String(req.query.sort || "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
+  const accountQ = String(req.query.account || req.query.q || "").trim();
   const params = [req.appUser.id];
   const where = [
     `j.user_id = $1`,
     `j.status IN ('pending', 'running')`,
+    `COALESCE(j.request_kind, '') <> 'notify'`,
     `SPLIT_PART(j.name, ' · ', 1) <> ''`,
   ];
 
   if (req.query.game_id) {
     params.push(req.query.game_id);
     where.push(`j.game_id = $${params.length}`);
+  }
+
+  if (accountQ) {
+    params.push(`%${accountQ.toLowerCase()}%`);
+    where.push(`LOWER(SPLIT_PART(j.name, ' · ', 1)) LIKE $${params.length}`);
   }
 
   const bounds = resolveDateBounds(req.query);
@@ -704,7 +740,7 @@ router.get("/accounts/active", async (req, res) => {
      WHERE ${whereSql}
      GROUP BY LOWER(SPLIT_PART(j.name, ' · ', 1)), j.game_id
      ${havingSql}
-     ORDER BY MIN(j.created_at) DESC, account_name
+     ORDER BY MIN(j.created_at) ${sortDir}, account_name ASC
      LIMIT $${limitParam} OFFSET $${offsetParam}`,
     [...params, limit, offset]
   );
@@ -714,6 +750,7 @@ router.get("/accounts/active", async (req, res) => {
     total,
     limit,
     offset,
+    sort: sortDir.toLowerCase(),
     has_more: offset + result.rows.length < total,
   });
 });
@@ -723,7 +760,11 @@ router.get("/accounts/finished", async (req, res) => {
   const offset = clampPage(req.query.offset, 0, 1_000_000);
   const params = [req.appUser.id];
   const whereSql = `j.batch_id IS NOT NULL AND j.user_id = $1`;
-  const havingSql = `COUNT(*) FILTER (WHERE j.status NOT IN ('done', 'failed')) = 0`;
+  const havingSql = `COUNT(*) FILTER (
+       WHERE COALESCE(j.request_kind, '') <> 'notify'
+         AND j.status NOT IN ('done', 'failed')
+     ) = 0
+     AND COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify') > 0`;
 
   const countResult = await query(
     `SELECT COUNT(*)::int AS total FROM (
@@ -783,7 +824,11 @@ router.delete("/accounts/finished", async (req, res) => {
            WHERE j.user_id = $1
              AND j.batch_id IS NOT NULL
            GROUP BY j.batch_id
-           HAVING COUNT(*) FILTER (WHERE j.status NOT IN ('done', 'failed')) = 0
+           HAVING COUNT(*) FILTER (
+                WHERE COALESCE(j.request_kind, '') <> 'notify'
+                  AND j.status NOT IN ('done', 'failed')
+              ) = 0
+              AND COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify') > 0
          ) finished
        )`,
     [req.appUser.id],

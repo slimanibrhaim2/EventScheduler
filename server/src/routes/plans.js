@@ -5,12 +5,15 @@ const router = express.Router();
 
 function normalizeDelay(step, index) {
   const rawTime = String(step.time_value ?? "").replace(/\D/g, "").slice(0, 6);
+  const notifyAfter = Math.max(0, Math.min(3650, Math.floor(Number(step.notify_after_days) || 0)));
   return {
     variable_id: Number(step.variable_id),
     delay_days: Math.max(0, Number(step.delay_days) || 0),
     delay_hours: Math.max(0, Number(step.delay_hours) || 0),
     delay_minutes: Math.max(0, Number(step.delay_minutes) || 0),
     time_value: rawTime,
+    notify_after_days: notifyAfter,
+    notify_note: notifyAfter > 0 ? String(step.notify_note || "").trim().slice(0, 1000) : "",
     sort_order: Number.isFinite(step.sort_order) ? step.sort_order : index,
   };
 }
@@ -97,8 +100,9 @@ router.post("/", async (req, res) => {
   for (const step of cleaned) {
     await query(
       `INSERT INTO plan_steps
-        (plan_id, variable_id, delay_days, delay_hours, delay_minutes, time_value, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        (plan_id, variable_id, delay_days, delay_hours, delay_minutes, time_value,
+         notify_after_days, notify_note, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         planId,
         step.variable_id,
@@ -106,6 +110,8 @@ router.post("/", async (req, res) => {
         step.delay_hours,
         step.delay_minutes,
         step.time_value,
+        step.notify_after_days,
+        step.notify_note,
         step.sort_order,
       ]
     );
@@ -154,8 +160,9 @@ router.put("/:id", async (req, res) => {
   for (const step of cleaned) {
     await query(
       `INSERT INTO plan_steps
-        (plan_id, variable_id, delay_days, delay_hours, delay_minutes, time_value, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        (plan_id, variable_id, delay_days, delay_hours, delay_minutes, time_value,
+         notify_after_days, notify_note, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         planId,
         step.variable_id,
@@ -163,6 +170,8 @@ router.put("/:id", async (req, res) => {
         step.delay_hours,
         step.delay_minutes,
         step.time_value,
+        step.notify_after_days,
+        step.notify_note,
         step.sort_order,
       ]
     );
