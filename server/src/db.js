@@ -85,6 +85,7 @@ async function migrate() {
     ALTER TABLE games ADD COLUMN IF NOT EXISTS notices TEXT NOT NULL DEFAULT '';
     ALTER TABLE games ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE jobs ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';
+    ALTER TABLE plans ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE;
     UPDATE games SET updated_at = created_at WHERE updated_at IS NULL OR updated_at < created_at;
 
     CREATE TABLE IF NOT EXISTS user_settings (

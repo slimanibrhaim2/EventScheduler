@@ -136,6 +136,7 @@ export const api = {
   getPlan: (id) => request(`/api/plans/${id}`),
   createPlan: (body) => request("/api/plans", { method: "POST", body: JSON.stringify(body) }),
   updatePlan: (id, body) => request(`/api/plans/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  setDefaultPlan: (id) => request(`/api/plans/${id}/default`, { method: "POST" }),
   deletePlan: (id) => request(`/api/plans/${id}`, { method: "DELETE" }),
   settings: () => request("/api/settings"),
   saveSettings: (body) => request("/api/settings", { method: "PUT", body: JSON.stringify(body) }),

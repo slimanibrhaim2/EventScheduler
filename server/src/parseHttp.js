@@ -1,8 +1,25 @@
-function parseRawHttp(raw) {
+function validateRequestTemplate(raw) {
   const text = String(raw || "").replace(/\r\n/g, "\n").trim();
   if (!text) {
-    throw new Error("Request text is empty");
+    throw new Error("Request file is empty");
   }
+  const firstLine = text.split("\n")[0] || "";
+  if (!/\b(session|event)\b/i.test(firstLine)) {
+    throw new Error(
+      "First line must be a session or event request (e.g. POST /session or POST /event)"
+    );
+  }
+  if (!/event_token/i.test(text)) {
+    throw new Error("Request file must include event_token");
+  }
+  if (!/time_spent/i.test(text)) {
+    throw new Error("Request file must include time_spent");
+  }
+  return text;
+}
+
+function parseRawHttp(raw) {
+  const text = validateRequestTemplate(raw);
 
   const [head, ...bodyParts] = text.split("\n\n");
   const lines = head.split("\n").filter((line) => line.length > 0);
@@ -48,4 +65,4 @@ function parseRawHttp(raw) {
   };
 }
 
-module.exports = { parseRawHttp };
+module.exports = { parseRawHttp, validateRequestTemplate };

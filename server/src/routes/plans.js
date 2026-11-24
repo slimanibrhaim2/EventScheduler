@@ -3,14 +3,31 @@ const { query } = require("../db");
 
 const router = express.Router();
 
+function clampDelayHM(hoursRaw, minutesRaw) {
+  let hours = Math.max(0, Math.floor(Number(hoursRaw) || 0));
+  let minutes = Math.max(0, Math.floor(Number(minutesRaw) || 0));
+  // "09" → 9 via Number(); allow 0–60 minutes, 0–23 hours, or 24:00 exactly.
+  if (minutes > 60) minutes = 60;
+  if (hours > 24) hours = 24;
+  if (hours === 24 && minutes > 0) {
+    hours = 23;
+  }
+  if (hours < 24 && minutes === 60) {
+    hours = Math.min(24, hours + 1);
+    minutes = 0;
+  }
+  return { delay_hours: hours, delay_minutes: minutes };
+}
+
 function normalizeDelay(step, index) {
   const rawTime = String(step.time_value ?? "").replace(/\D/g, "").slice(0, 6);
   const notifyAfter = Math.max(0, Math.min(3650, Math.floor(Number(step.notify_after_days) || 0)));
+  const { delay_hours, delay_minutes } = clampDelayHM(step.delay_hours, step.delay_minutes);
   return {
     variable_id: Number(step.variable_id),
     delay_days: Math.max(0, Number(step.delay_days) || 0),
-    delay_hours: Math.max(0, Number(step.delay_hours) || 0),
-    delay_minutes: Math.max(0, Number(step.delay_minutes) || 0),
+    delay_hours,
+    delay_minutes,
     time_value: rawTime,
     notify_after_days: notifyAfter,
     notify_note: notifyAfter > 0 ? String(step.notify_note || "").trim().slice(0, 1000) : "",
@@ -189,6 +206,29 @@ router.delete("/:id", async (req, res) => {
     return res.status(404).json({ error: "Plan not found" });
   }
   res.status(204).end();
+});
+
+router.post("/:id/default", async (req, res) => {
+  const planId = Number(req.params.id);
+  const userId = req.appUser.id;
+  const existing = await query(
+    `SELECT * FROM plans WHERE id = $1 AND user_id = $2`,
+    [planId, userId]
+  );
+  if (!existing.rows[0]) return res.status(404).json({ error: "Plan not found" });
+
+  const gameId = existing.rows[0].game_id;
+  await query(
+    `UPDATE plans SET is_default = FALSE
+     WHERE user_id = $1 AND game_id = $2 AND is_default = TRUE`,
+    [userId, gameId]
+  );
+  await query(
+    `UPDATE plans SET is_default = TRUE WHERE id = $1 AND user_id = $2`,
+    [planId, userId]
+  );
+
+  res.json(await getPlan(planId, userId));
 });
 
 module.exports = router;

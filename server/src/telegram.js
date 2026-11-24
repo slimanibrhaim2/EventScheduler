@@ -34,8 +34,9 @@ function escapeHtml(value) {
 }
 
 function brandHeader(titleEmoji, title) {
+  // Site logo can't be used as a Telegram emoji — use calendar mark instead.
   return [
-    `🗓️ <b>Event Scheduler</b>`,
+    `📅 <b>Event Scheduler</b>`,
     `${titleEmoji} <b>${title}</b>`,
     "──────────────",
   ];
@@ -135,14 +136,11 @@ async function notifyJobFailure(job, detail, extras = {}) {
   );
 
   const message = withBrand("❌", "Request failed", [
-    `👤 <b>Account</b>`,
-    `<code>${escapeHtml(account)}</code>`,
-    "",
+    `👤 <b>Account:</b> <code>${escapeHtml(account)}</code>`,
     task ? `📌 <b>Task:</b> ${escapeHtml(task)}` : null,
     `📨 <b>Request:</b> ${escapeHtml(requestLabel)}`,
     `⚠️ <b>Status:</b> ${escapeHtml(statusLabel)}`,
-    "",
-    `📄 <b>Response</b>`,
+    `📄 <b>Response:</b>`,
     `<pre>${escapeHtml(responseBody)}</pre>`,
   ]);
 
@@ -200,14 +198,10 @@ async function notifyPlanReminder(job) {
     ? `This reminder was sent <b>${escapeHtml(daysLabel)}</b> after <b>${escapeHtml(level)}</b>.`
     : `This reminder was sent <b>${escapeHtml(daysLabel)}</b> after the event.`;
 
-  const message = withBrand("🔔", "Plan reminder", [
-    `👤 <b>Account</b>`,
-    `<code>${escapeHtml(account)}</code>`,
-    "",
+  const message = withBrand("⏰", "Plan reminder", [
+    `👤 <b>Account:</b> <code>${escapeHtml(account)}</code>`,
     `⏱️ ${triggerLine}`,
-    "",
-    `📝 <b>Note</b>`,
-    escapeHtml(note),
+    `📝 <b>Note:</b> ${escapeHtml(note)}`,
   ]);
 
   return notifyUserTelegram(job.user_id, message, "HTML");
@@ -257,19 +251,14 @@ async function maybeNotifyBatchFinished(job) {
   const failed = Number(row.failed_count) || 0;
   const done = Number(row.done_count) || 0;
   const total = Number(row.job_count) || done + failed;
-  const titleEmoji = failed > done ? "❌" : "🎉";
-  const title = failed > done ? "Account finished" : "Account finished";
+  const titleEmoji = failed > done ? "❌" : "✅";
+  const title = "Account finished";
 
   const message = withBrand(titleEmoji, title, [
-    `👤 <b>Account</b>`,
-    `<code>${escapeHtml(account)}</code>`,
-    "",
+    `👤 <b>Account:</b> <code>${escapeHtml(account)}</code>`,
     row.game_name ? `🎮 <b>Game:</b> ${escapeHtml(row.game_name)}` : null,
     row.plan_name ? `📋 <b>Plan:</b> ${escapeHtml(row.plan_name)}` : null,
-    "",
-    `📊 <b>Jobs:</b> ${total} total`,
-    `✅ Ok: ${done}`,
-    `❌ Failed: ${failed}`,
+    `📊 <b>Jobs:</b> ${total} total · ✅ Ok: ${done} · ❌ Failed: ${failed}`,
   ]);
 
   try {

@@ -86,11 +86,13 @@ router.post("/telegram-test", async (req, res) => {
       token,
       chatId,
       [
-        "🗓️ <b>Event Scheduler</b>",
-        "✅ <b>Telegram connected</b>",
+        "📅 <b>Event Scheduler</b>",
+        "✅ <b>Telegram Connection Verified</b>",
         "──────────────",
-        "Your alerts are ready.",
-        "You will get reminders, failures, and account-finished messages here.",
+        "📬 You will receive notifications for:",
+        "• ⚠️ Failed requests",
+        "• ⏰ Plan reminders",
+        "• ✅ Finished accounts",
       ].join("\n"),
       "HTML"
     );

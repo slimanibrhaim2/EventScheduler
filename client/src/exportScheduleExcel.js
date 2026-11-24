@@ -88,19 +88,25 @@ const thinBorder = {
  * Done = yellow + done date.
  * Pending/future = scheduled send date.
  */
+/**
+ * @param {object[]} remainingJobs pending/running jobs (to find unfinished accounts)
+ * @param {object[]} allEventJobs all event jobs for those accounts (done/failed/pending)
+ */
 export async function exportUnfinishedEventsExcel(
-  jobs,
-  filename = "unfinished-accounts.xlsx"
+  remainingJobs,
+  filename = "unfinished-accounts.xlsx",
+  allEventJobs = null
 ) {
-  const list = jobs || [];
+  const remaining = remainingJobs || [];
   const unfinishedKeys = new Set();
-  for (const job of list) {
+  for (const job of remaining) {
     if (job.status === "pending" || job.status === "running") {
       unfinishedKeys.add(accountKey(job));
     }
   }
 
-  const eventJobs = list.filter(
+  const source = Array.isArray(allEventJobs) ? allEventJobs : remaining;
+  const eventJobs = source.filter(
     (job) => unfinishedKeys.has(accountKey(job)) && isEventJob(job)
   );
   if (eventJobs.length === 0) {
