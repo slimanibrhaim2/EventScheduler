@@ -103,6 +103,14 @@ CREATE TABLE IF NOT EXISTS app_users (
   last_login_at TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS account_states (
+  user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  account_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ok',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, account_name)
+);
+
 CREATE INDEX IF NOT EXISTS app_users_status_idx ON app_users (status);
 CREATE INDEX IF NOT EXISTS app_users_email_idx ON app_users (email);
 

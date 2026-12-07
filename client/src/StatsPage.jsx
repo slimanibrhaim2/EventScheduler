@@ -8,7 +8,15 @@ function startOfLocalDay(date = new Date()) {
   return d;
 }
 
-function dateFilterBounds(filter) {
+function dateFilterBounds(filter, customDate) {
+  if (filter === "date" && customDate) {
+    const start = new Date(`${customDate}T00:00:00`);
+    if (!Number.isNaN(start.getTime())) {
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+    }
+  }
   if (!filter || filter === "all") return {};
   const today = startOfLocalDay();
   if (filter === "today") {
@@ -40,10 +48,11 @@ function formatDay(day) {
   });
 }
 
-function periodLabel(filter) {
+function periodLabel(filter, customDate) {
   if (filter === "today") return "Today";
   if (filter === "yesterday") return "Yesterday";
   if (filter === "7d") return "Last 7 days";
+  if (filter === "date" && customDate) return customDate;
   return "All time";
 }
 
@@ -52,12 +61,13 @@ export default function StatsPage({ setError }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dateFilter, setDateFilter] = useState("today");
+  const [pickedDate, setPickedDate] = useState("");
 
   const load = async () => {
     setLoading(true);
     try {
-      const bounds = dateFilterBounds(dateFilter);
-      setData(await api.ownerStats(bounds));
+      const bounds = dateFilterBounds(dateFilter, pickedDate);
+      setData(isOwner ? await api.ownerStats(bounds) : await api.myStats(bounds));
       setError("");
     } catch (err) {
       setError(err.message);
@@ -67,34 +77,27 @@ export default function StatsPage({ setError }) {
   };
 
   useEffect(() => {
-    if (!isOwner) return;
     load().catch(() => {});
-  }, [isOwner, dateFilter]);
+  }, [isOwner, dateFilter, pickedDate]);
 
   const maxDay = useMemo(() => {
     const rows = data?.accounts_by_day || [];
     return Math.max(1, ...rows.map((row) => Number(row.accounts) || 0));
   }, [data]);
 
-  if (!isOwner) {
-    return (
-      <section className="panel">
-        <div className="panel-body">
-          <p className="error">Owner only. Admins and users cannot open statistics.</p>
-        </div>
-      </section>
-    );
-  }
-
   const summary = data?.summary || {};
-  const label = periodLabel(dateFilter);
+  const label = periodLabel(dateFilter, pickedDate);
 
   return (
     <section className="panel settings-wide">
       <div className="panel-head">
         <div>
           <h2>Statistics</h2>
-          <p className="sub">Owner overview — filter by period for ok / failed runs and accounts added.</p>
+          <p className="sub">
+            {isOwner
+              ? "Owner overview — accounts added, active, finished, and games in the selected period."
+              : "Your accounts — active, finished, and games in the selected period."}
+          </p>
         </div>
         <div className="actions tight">
           <select
@@ -105,8 +108,17 @@ export default function StatsPage({ setError }) {
             <option value="today">Today</option>
             <option value="yesterday">Yesterday</option>
             <option value="7d">Last 7 days</option>
+            <option value="date">Specific date</option>
             <option value="all">All time</option>
           </select>
+          {dateFilter === "date" && (
+            <input
+              type="date"
+              value={pickedDate}
+              onChange={(e) => setPickedDate(e.target.value)}
+              aria-label="Specific date"
+            />
+          )}
           <button type="button" className="btn" onClick={() => load()}>
             Refresh
           </button>
@@ -120,6 +132,21 @@ export default function StatsPage({ setError }) {
           <>
             <p className="sub stats-period-label">Showing: {label}</p>
 
+            {!isOwner && (
+              <div className="stats-summary">
+                <div className="stats-metric">
+                  <div className="sub">Active</div>
+                  <strong>{summary.active_in_period ?? 0}</strong>
+                </div>
+                <div className="stats-metric">
+                  <div className="sub">Finished</div>
+                  <strong>{summary.finished_in_period ?? 0}</strong>
+                </div>
+              </div>
+            )}
+
+            {isOwner && (
+            <>
             <div className="stats-summary">
               <div className="stats-metric">
                 <div className="sub">Accounts added</div>
@@ -155,6 +182,14 @@ export default function StatsPage({ setError }) {
                   {summary.events_ok ?? 0}
                   <span className="sub stats-inline"> / {summary.events_failed ?? 0}</span>
                 </strong>
+              </div>
+              <div className="stats-metric">
+                <div className="sub">Active in period</div>
+                <strong>{summary.active_in_period ?? 0}</strong>
+              </div>
+              <div className="stats-metric">
+                <div className="sub">Finished in period</div>
+                <strong>{summary.finished_in_period ?? 0}</strong>
               </div>
               <div className="stats-metric">
                 <div className="sub">Active now</div>
@@ -227,7 +262,10 @@ export default function StatsPage({ setError }) {
                 </div>
               )}
             </div>
+            </>
+            )}
 
+            {isOwner && (
             <div className="stats-block">
               <h3 className="settings-section-title">Per user</h3>
               <p className="sub">Accounts added and run results for {label.toLowerCase()}.</p>
@@ -250,6 +288,14 @@ export default function StatsPage({ setError }) {
                           <strong>{user.accounts_in_period ?? 0}</strong>
                         </div>
                         <div>
+                          <div className="sub">Active</div>
+                          <strong>{user.active_in_period ?? 0}</strong>
+                        </div>
+                        <div>
+                          <div className="sub">Finished</div>
+                          <strong>{user.finished_in_period ?? 0}</strong>
+                        </div>
+                        <div>
                           <div className="sub">Ok</div>
                           <strong className="stats-ok">{user.runs_ok ?? 0}</strong>
                         </div>
@@ -267,6 +313,7 @@ export default function StatsPage({ setError }) {
                 </div>
               )}
             </div>
+            )}
           </>
         )}
       </div>

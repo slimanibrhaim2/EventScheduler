@@ -179,6 +179,16 @@ router.get("/", async (req, res) => {
   }
   // status=all → no status filter
 
+  const accountStatus = String(req.query.account_status || "").trim().toLowerCase();
+  if (accountStatus === "ok" || accountStatus === "paused" || accountStatus === "suspended") {
+    params.push(accountStatus);
+    where.push(`COALESCE((
+      SELECT s.status FROM account_states s
+      WHERE s.user_id = j.user_id
+        AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
+    ), 'ok') = $${params.length}`);
+  }
+
   const bounds = resolveDateBounds(req.query);
   if (bounds?.start) {
     params.push(bounds.start.toISOString());
@@ -194,6 +204,11 @@ router.get("/", async (req, res) => {
     j.id, j.name, j.method, j.url, j.run_at, j.status,
     j.proxy_id, j.user_id, j.game_id, j.plan_id, j.plan_step_id, j.batch_id,
     j.request_kind, j.notes, j.created_at, j.updated_at,
+    COALESCE((
+      SELECT s.status FROM account_states s
+      WHERE s.user_id = j.user_id
+        AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
+    ), 'ok') AS account_status,
     CASE WHEN j.request_kind = 'notify' THEN j.body ELSE NULL END AS body,
     p.name AS proxy_name, g.name AS game_name, pl.name AS plan_name,
     COALESCE(
@@ -705,6 +720,16 @@ router.get("/accounts/active", async (req, res) => {
     where.push(`LOWER(SPLIT_PART(j.name, ' · ', 1)) LIKE $${params.length}`);
   }
 
+  const accountStatus = String(req.query.account_status || "").trim().toLowerCase();
+  if (accountStatus === "ok" || accountStatus === "paused" || accountStatus === "suspended") {
+    params.push(accountStatus);
+    where.push(`COALESCE((
+      SELECT s.status FROM account_states s
+      WHERE s.user_id = j.user_id
+        AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
+    ), 'ok') = $${params.length}`);
+  }
+
   const bounds = resolveDateBounds(req.query);
   // Date filter applies to when the account was first added (MIN created_at).
   const having = [];
@@ -732,6 +757,83 @@ router.get("/accounts/active", async (req, res) => {
   );
   const total = countResult.rows[0]?.total || 0;
 
+  const statsParams = [req.appUser.id];
+  const statsWhere = [
+    `j.user_id = $1`,
+    `j.status IN ('pending', 'running')`,
+    `COALESCE(j.request_kind, '') <> 'notify'`,
+    `SPLIT_PART(j.name, ' · ', 1) <> ''`,
+    `j.game_id IS NOT NULL`,
+  ];
+  if (accountQ) {
+    statsParams.push(`%${accountQ.toLowerCase()}%`);
+    statsWhere.push(`LOWER(SPLIT_PART(j.name, ' · ', 1)) LIKE $${statsParams.length}`);
+  }
+  if (accountStatus === "ok" || accountStatus === "paused" || accountStatus === "suspended") {
+    statsParams.push(accountStatus);
+    statsWhere.push(`COALESCE((
+      SELECT s.status FROM account_states s
+      WHERE s.user_id = j.user_id
+        AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
+    ), 'ok') = $${statsParams.length}`);
+  }
+  const statsHaving = [];
+  if (bounds?.start) {
+    statsParams.push(bounds.start.toISOString());
+    statsHaving.push(`MIN(j.created_at) >= $${statsParams.length}::timestamptz`);
+  }
+  if (bounds?.end) {
+    statsParams.push(bounds.end.toISOString());
+    statsHaving.push(`MIN(j.created_at) < $${statsParams.length}::timestamptz`);
+  }
+  const statsHavingSql = statsHaving.length ? `HAVING ${statsHaving.join(" AND ")}` : "";
+  const byGameResult = await query(
+    `SELECT game_name, COUNT(*)::int AS count
+     FROM (
+       SELECT MIN(g.name) AS game_name
+       FROM jobs j
+       JOIN games g ON g.id = j.game_id
+       WHERE ${statsWhere.join(" AND ")}
+       GROUP BY LOWER(SPLIT_PART(j.name, ' · ', 1)), j.game_id
+       ${statsHavingSql}
+     ) accounts
+     WHERE game_name IS NOT NULL AND game_name <> ''
+     GROUP BY game_name
+     ORDER BY count DESC, game_name ASC`,
+    statsParams
+  );
+
+  const headlineParams = [req.appUser.id];
+  const headlineHaving = [];
+  if (bounds?.start) {
+    headlineParams.push(bounds.start.toISOString());
+    headlineHaving.push(`MIN(j.created_at) >= $${headlineParams.length}::timestamptz`);
+  }
+  if (bounds?.end) {
+    headlineParams.push(bounds.end.toISOString());
+    headlineHaving.push(`MIN(j.created_at) < $${headlineParams.length}::timestamptz`);
+  }
+  const headlineHavingSql = headlineHaving.length ? `HAVING ${headlineHaving.join(" AND ")}` : "";
+  const headlineResult = await query(
+    `SELECT
+       COUNT(*) FILTER (WHERE open_jobs > 0)::int AS active_count,
+       COUNT(*) FILTER (WHERE open_jobs = 0 AND work_jobs > 0)::int AS finished_count
+     FROM (
+       SELECT
+         COUNT(*) FILTER (
+           WHERE COALESCE(j.request_kind, '') <> 'notify'
+             AND j.status IN ('pending', 'running')
+         )::int AS open_jobs,
+         COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify')::int AS work_jobs
+       FROM jobs j
+       WHERE j.user_id = $1
+         AND SPLIT_PART(j.name, ' · ', 1) <> ''
+       GROUP BY LOWER(SPLIT_PART(j.name, ' · ', 1)), j.game_id
+       ${headlineHavingSql}
+     ) accounts`,
+    headlineParams
+  );
+
   const limitParam = params.length + 1;
   const offsetParam = params.length + 2;
   const result = await query(
@@ -740,9 +842,13 @@ router.get("/accounts/active", async (req, res) => {
        MIN(j.game_id) AS game_id,
        MIN(g.name) AS game_name,
        MIN(j.created_at) AS added_at,
-       MAX(NULLIF(j.notes, '')) AS notes
+       MAX(NULLIF(j.notes, '')) AS notes,
+       COALESCE(MAX(s.status), 'ok') AS account_status
      FROM jobs j
      LEFT JOIN games g ON g.id = j.game_id
+     LEFT JOIN account_states s
+       ON s.user_id = j.user_id
+      AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
      WHERE ${whereSql}
      GROUP BY LOWER(SPLIT_PART(j.name, ' · ', 1)), j.game_id
      ${havingSql}
@@ -758,6 +864,9 @@ router.get("/accounts/active", async (req, res) => {
     offset,
     sort: sortDir.toLowerCase(),
     has_more: offset + result.rows.length < total,
+    by_game: byGameResult.rows,
+    active_count: headlineResult.rows[0]?.active_count || 0,
+    finished_count: headlineResult.rows[0]?.finished_count || 0,
   });
 });
 
@@ -765,17 +874,27 @@ router.get("/accounts/finished", async (req, res) => {
   const limit = clampPage(req.query.limit, 15, 100) || 15;
   const offset = clampPage(req.query.offset, 0, 1_000_000);
   const params = [req.appUser.id];
+  const accountStatus = String(req.query.account_status || "").trim().toLowerCase();
+  let statusHaving = "";
+  if (accountStatus === "ok" || accountStatus === "paused" || accountStatus === "suspended") {
+    params.push(accountStatus);
+    statusHaving = ` AND COALESCE(MAX(s.status), 'ok') = $${params.length}`;
+  }
   const whereSql = `j.batch_id IS NOT NULL AND j.user_id = $1`;
+  const stateJoin = `LEFT JOIN account_states s
+       ON s.user_id = j.user_id
+      AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))`;
   const havingSql = `COUNT(*) FILTER (
        WHERE COALESCE(j.request_kind, '') <> 'notify'
          AND j.status NOT IN ('done', 'failed')
      ) = 0
-     AND COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify') > 0`;
+     AND COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify') > 0${statusHaving}`;
 
   const countResult = await query(
     `SELECT COUNT(*)::int AS total FROM (
        SELECT j.batch_id
        FROM jobs j
+       ${stateJoin}
        WHERE ${whereSql}
        GROUP BY j.batch_id
        HAVING ${havingSql}
@@ -784,6 +903,8 @@ router.get("/accounts/finished", async (req, res) => {
   );
   const total = countResult.rows[0]?.total || 0;
 
+  const limitParam = params.length + 1;
+  const offsetParam = params.length + 2;
   const result = await query(
     `SELECT
        j.batch_id,
@@ -798,16 +919,18 @@ router.get("/accounts/finished", async (req, res) => {
        MIN(j.created_at) AS started_at,
        MAX(j.updated_at) AS finished_at,
        MAX(j.run_at) AS last_run_at,
-       MAX(NULLIF(j.notes, '')) AS notes
+       MAX(NULLIF(j.notes, '')) AS notes,
+       COALESCE(MAX(s.status), 'ok') AS account_status
      FROM jobs j
      LEFT JOIN games g ON g.id = j.game_id
      LEFT JOIN plans pl ON pl.id = j.plan_id
+     ${stateJoin}
      WHERE ${whereSql}
      GROUP BY j.batch_id
      HAVING ${havingSql}
      ORDER BY MAX(j.updated_at) DESC
-     LIMIT $2 OFFSET $3`,
-    [req.appUser.id, limit, offset]
+     LIMIT $${limitParam} OFFSET $${offsetParam}`,
+    [...params, limit, offset]
   );
 
   res.json({
@@ -881,6 +1004,77 @@ async function deleteNamedAccount(req, res) {
     account_name: accountName,
   });
 }
+
+const ACCOUNT_STATUSES = new Set(["ok", "paused", "suspended"]);
+
+router.patch("/accounts", async (req, res) => {
+  const accountName = String(req.body?.account_name || "").trim();
+  if (!accountName) {
+    return res.status(400).json({ error: "account_name is required" });
+  }
+
+  const exists = await query(
+    `SELECT 1 FROM jobs
+     WHERE user_id = $1
+       AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+     LIMIT 1`,
+    [req.appUser.id, accountName]
+  );
+  if (!exists.rows[0]) {
+    return res.status(404).json({ error: "Account not found" });
+  }
+
+  const hasNotes = Object.prototype.hasOwnProperty.call(req.body || {}, "notes");
+  const hasStatus = Object.prototype.hasOwnProperty.call(req.body || {}, "account_status");
+  if (!hasNotes && !hasStatus) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  if (hasStatus) {
+    const status = String(req.body.account_status || "").trim().toLowerCase();
+    if (!ACCOUNT_STATUSES.has(status)) {
+      return res.status(400).json({ error: "account_status must be ok, paused, or suspended" });
+    }
+    await query(
+      `INSERT INTO account_states (user_id, account_name, status)
+       VALUES ($1, LOWER($2), $3)
+       ON CONFLICT (user_id, account_name)
+       DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()`,
+      [req.appUser.id, accountName, status]
+    );
+  }
+
+  if (hasNotes) {
+    const notes = String(req.body.notes || "").trim();
+    await query(
+      `UPDATE jobs
+       SET notes = $3, updated_at = NOW()
+       WHERE user_id = $1
+         AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)`,
+      [req.appUser.id, accountName, notes]
+    );
+  }
+
+  const current = await query(
+    `SELECT
+       COALESCE((
+         SELECT status FROM account_states
+         WHERE user_id = $1 AND account_name = LOWER($2)
+       ), 'ok') AS account_status,
+       COALESCE((
+         SELECT MAX(NULLIF(notes, '')) FROM jobs
+         WHERE user_id = $1
+           AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+       ), '') AS notes`,
+    [req.appUser.id, accountName]
+  );
+
+  res.json({
+    account_name: accountName,
+    notes: current.rows[0]?.notes || "",
+    account_status: current.rows[0]?.account_status || "ok",
+  });
+});
 
 router.post("/accounts/delete", deleteNamedAccount);
 router.delete("/accounts/named", deleteNamedAccount);

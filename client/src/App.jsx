@@ -28,6 +28,213 @@ import {
   regionsForCountry,
 } from "./fleetLocations";
 
+function Icon({ name }) {
+  const props = {
+    className: "btn-icon",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+  };
+  if (name === "edit") {
+    return (
+      <svg {...props}>
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+    );
+  }
+  if (name === "import") {
+    return (
+      <svg {...props}>
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M5 21h14" />
+      </svg>
+    );
+  }
+  if (name === "export") {
+    return (
+      <svg {...props}>
+        <path d="M12 21V9" />
+        <path d="m7 14 5-5 5 5" />
+        <path d="M5 3h14" />
+      </svg>
+    );
+  }
+  if (name === "trash") {
+    return (
+      <svg {...props}>
+        <path d="M3 6h18" />
+        <path d="M8 6V4h8v2" />
+        <path d="M6 6l1 14h10l1-14" />
+      </svg>
+    );
+  }
+  if (name === "copy") {
+    return (
+      <svg {...props}>
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>
+    );
+  }
+  if (name === "eye") {
+    return (
+      <svg {...props}>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    );
+  }
+  if (name === "plus") {
+    return (
+      <svg {...props}>
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </svg>
+    );
+  }
+  if (name === "back") {
+    return (
+      <svg {...props}>
+        <path d="M15 18 9 12l6-6" />
+      </svg>
+    );
+  }
+  if (name === "refresh") {
+    return (
+      <svg {...props}>
+        <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+        <path d="M21 3v6h-6" />
+      </svg>
+    );
+  }
+  if (name === "play") {
+    return (
+      <svg {...props}>
+        <path d="m8 5 11 7-11 7V5Z" />
+      </svg>
+    );
+  }
+  if (name === "save") {
+    return (
+      <svg {...props}>
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+        <path d="M17 21v-8H7v8" />
+        <path d="M7 3v5h8" />
+      </svg>
+    );
+  }
+  if (name === "close") {
+    return (
+      <svg {...props}>
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </svg>
+    );
+  }
+  if (name === "games") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (name === "jobs") {
+    return (
+      <svg {...props}>
+        <path d="M9 6V4h6v2" />
+        <rect x="3" y="6" width="18" height="14" rx="2" />
+      </svg>
+    );
+  }
+  if (name === "calendar") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M3 10h18" />
+        <path d="M8 3v4" />
+        <path d="M16 3v4" />
+      </svg>
+    );
+  }
+  if (name === "active") {
+    return (
+      <svg {...props}>
+        <path d="M4 13a8 8 0 1 0 3-6" />
+        <path d="M4 4v5h5" />
+      </svg>
+    );
+  }
+  if (name === "check") {
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m8 12 2.5 2.5L16 9" />
+      </svg>
+    );
+  }
+  if (name === "proxy") {
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3a14 14 0 0 1 0 18" />
+        <path d="M12 3a14 14 0 0 0 0 18" />
+      </svg>
+    );
+  }
+  if (name === "history") {
+    return (
+      <svg {...props}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v6l4 2" />
+      </svg>
+    );
+  }
+  if (name === "settings") {
+    return (
+      <svg {...props}>
+        <path d="M4 7h16" />
+        <path d="M4 12h16" />
+        <path d="M4 17h16" />
+        <circle cx="8" cy="7" r="2.2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="12" r="2.2" fill="currentColor" stroke="none" />
+        <circle cx="10" cy="17" r="2.2" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (name === "stats") {
+    return (
+      <svg {...props}>
+        <path d="M4 19V5" />
+        <path d="M4 19h16" />
+        <path d="M8 16v-5" />
+        <path d="M12 16V8" />
+        <path d="M16 16v-3" />
+      </svg>
+    );
+  }
+  if (name === "users") {
+    return (
+      <svg {...props}>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 19a6 6 0 0 1 12 0" />
+        <circle cx="17" cy="9" r="2" />
+        <path d="M16 19a5 5 0 0 1 5-4" />
+      </svg>
+    );
+  }
+  return null;
+}
+
 const THEME_KEY = "es-theme";
 
 function getPreferredTheme() {
@@ -100,16 +307,16 @@ function ConfirmModalHost() {
 }
 
 const NAV = [
-  { to: "/games", label: "Games" },
-  { to: "/jobs", label: "Jobs" },
-  { to: "/jobs/scheduled", label: "Scheduled" },
-  { to: "/jobs/active", label: "Active" },
-  { to: "/jobs/finished", label: "Finished" },
-  { to: "/proxies", label: "Proxies" },
-  { to: "/history", label: "History" },
-  { to: "/settings", label: "Settings" },
-  { to: "/stats", label: "Stats", ownerOnly: true },
-  { to: "/users", label: "Users", adminOnly: true },
+  { to: "/games", label: "Games", icon: "games" },
+  { to: "/jobs", label: "Jobs", icon: "jobs" },
+  { to: "/jobs/scheduled", label: "Scheduled", icon: "calendar" },
+  { to: "/jobs/active", label: "Active", icon: "active" },
+  { to: "/jobs/finished", label: "Finished", icon: "check" },
+  { to: "/proxies", label: "Proxies", icon: "proxy" },
+  { to: "/history", label: "History", icon: "history" },
+  { to: "/settings", label: "Settings", icon: "settings" },
+  { to: "/stats", label: "Stats", icon: "stats" },
+  { to: "/users", label: "Users", icon: "users", adminOnly: true },
 ];
 
 function batchNameFromFile(fileName) {
@@ -279,7 +486,15 @@ function matchesDateFilter(value, filter) {
 }
 
 /** Browser-local day bounds as ISO strings for server filtering (avoids server TZ mismatch). */
-function dateFilterBounds(filter) {
+function dateFilterBounds(filter, customDate) {
+  if (filter === "date" && customDate) {
+    const start = new Date(`${customDate}T00:00:00`);
+    if (!Number.isNaN(start.getTime())) {
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+    }
+  }
   if (!filter || filter === "all") return {};
   const today = startOfLocalDay();
   if (filter === "today") {
@@ -708,7 +923,6 @@ export default function App() {
           </span>
           <div>
             <strong>Event Scheduler</strong>
-            <div className="sub">Games · plans · timed requests</div>
           </div>
         </Link>
         <nav className="topnav">
@@ -719,6 +933,7 @@ export default function App() {
               end={item.to === "/jobs"}
               className={({ isActive }) => (isActive ? "active" : undefined)}
             >
+              <Icon name={item.icon} />
               {item.label}
             </NavLink>
           ))}
@@ -738,7 +953,7 @@ export default function App() {
             className="btn nav-refresh"
             onClick={() => load().catch((err) => setError(err.message))}
           >
-            Refresh
+            <Icon name="refresh" /> Refresh
           </button>
         </nav>
       </header>
@@ -823,7 +1038,7 @@ export default function App() {
           />
           <Route
             path="/stats"
-            element={isOwner ? <StatsPage {...flash} /> : <Navigate to="/games" replace />}
+            element={<StatsPage {...flash} />}
           />
           <Route path="/users" element={<UsersPage {...flash} />} />
           <Route path="*" element={<Navigate to="/games" replace />} />
@@ -1237,7 +1452,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
             </p>
           </div>
           <button className="btn create" type="button" onClick={goList}>
-            Back to games
+            <Icon name="back" /> Back to games
           </button>
         </div>
         <form className="panel-body" onSubmit={savePlan}>
@@ -1424,7 +1639,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
               Calculate time_spent
             </button>
             <button className="btn primary" type="submit">
-              {editingPlanId ? "Update plan" : "Save plan"}
+              <Icon name="save" /> {editingPlanId ? "Update plan" : "Save plan"}
             </button>
           </div>
         </form>
@@ -1447,7 +1662,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
           </div>
           <div className="actions tight">
             <button className="btn edit" type="button" onClick={() => startEditPlan(openPlan)}>
-              Edit plan
+              <Icon name="edit" /> Edit plan
             </button>
             <label className="plan-default-check">
               <input
@@ -1462,16 +1677,16 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
               <span>Default plan</span>
             </label>
             <button className="btn soft" type="button" onClick={() => duplicatePlan(openPlan)}>
-              Duplicate
+              <Icon name="copy" /> Duplicate
             </button>
             <button className="btn create" type="button" onClick={() => exportPlan(openPlan)}>
-              Export
+              <Icon name="export" /> Export
             </button>
             <button className="btn danger" type="button" onClick={() => deletePlan(openPlan)}>
-              Delete plan
+              <Icon name="trash" /> Delete plan
             </button>
             <button className="btn create" type="button" onClick={goList}>
-              Back to games
+              <Icon name="back" /> Back to games
             </button>
           </div>
         </div>
@@ -1573,7 +1788,7 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
         </div>
         {isAdmin && (
           <Link className="btn primary" to="/games/new">
-            Add game
+            <Icon name="plus" /> Add game
           </Link>
         )}
       </div>
@@ -1629,18 +1844,18 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                   <div className="actions tight">
                     {isAdmin && (
                       <button className="btn edit" type="button" onClick={() => navigate(`/games/${game.id}/edit`)}>
-                        Edit game
+                        <Icon name="edit" /> Edit game
                       </button>
                     )}
                     <button className="btn create" type="button" onClick={() => startCreatePlan(game)}>
-                      Create plan
+                      <Icon name="plus" /> Create plan
                     </button>
                     <button className="btn soft" type="button" onClick={() => startImportForGame(game)}>
-                      Import plan
+                      <Icon name="import" /> Import plan
                     </button>
                     {isAdmin && (
                       <button className="btn danger" type="button" onClick={() => deleteGame(game)}>
-                        Delete
+                        <Icon name="trash" /> Delete
                       </button>
                     )}
                   </div>
@@ -1729,19 +1944,19 @@ function GamesPage({ games, plans, settings, dataReady = true, onRefresh, setErr
                                     <span>Default</span>
                                   </label>
                                   <button className="btn soft" type="button" onClick={() => viewPlan(plan.id)}>
-                                    View
+                                    <Icon name="eye" /> View
                                   </button>
                                   <button className="btn edit" type="button" onClick={() => startEditPlan(plan)}>
-                                    Edit
+                                    <Icon name="edit" /> Edit
                                   </button>
                                   <button className="btn create" type="button" onClick={() => duplicatePlan(plan)}>
-                                    Duplicate
+                                    <Icon name="copy" /> Duplicate
                                   </button>
                                   <button className="btn" type="button" onClick={() => exportPlan(plan)}>
-                                    Export
+                                    <Icon name="export" /> Export
                                   </button>
                                   <button className="btn danger" type="button" onClick={() => deletePlan(plan)}>
-                                    Delete
+                                    <Icon name="trash" /> Delete
                                   </button>
                                 </div>
                               </td>
@@ -1915,7 +2130,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
         <div className="panel-body">
           <p className="sub">Game not found.</p>
           <Link className="btn create" to="/games">
-            Back to games
+            <Icon name="back" /> Back to games
           </Link>
         </div>
       </section>
@@ -1930,7 +2145,7 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
           <p className="sub">Name, optional photo & notices, then levels.</p>
         </div>
         <Link className="btn create" to="/games">
-          Back to games
+          <Icon name="back" /> Back to games
         </Link>
       </div>
       <form className="panel-body" onSubmit={saveGame}>
@@ -2044,10 +2259,10 @@ function GameFormPage({ games, onRefresh, setError, setMessage }) {
         ))}
         <div className="actions">
           <button type="button" className="btn create" onClick={addVariable}>
-            Add level
+            <Icon name="plus" /> Add level
           </button>
           <button className="btn primary" type="submit">
-            {editingId ? "Update game" : "Save game"}
+            <Icon name="save" /> {editingId ? "Update game" : "Save game"}
           </button>
         </div>
       </form>
@@ -2317,7 +2532,7 @@ function SettingsPage({ settings, onRefresh, setError, setMessage }) {
 
           <div className="actions">
             <button className="btn primary" type="submit">
-              Save settings
+              <Icon name="save" /> Save settings
             </button>
           </div>
         </form>
@@ -2614,7 +2829,6 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
   const [raw, setRaw] = useState("");
   const [fileName, setFileName] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [notesExpanded, setNotesExpanded] = useState(false);
   const [planPreview, setPlanPreview] = useState(null);
   const [creatingPlan, setCreatingPlan] = useState(false);
   const [nameError, setNameError] = useState("");
@@ -2851,7 +3065,6 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
       setName("");
       setNameError("");
       setNotes("");
-      setNotesExpanded(false);
       setRaw("");
       setFileName("");
       setPlanPreview(null);
@@ -2931,35 +3144,20 @@ function JobsPage({ accountNames, proxies, games, plans, settings, onRefresh, se
           </p>
         )}
 
-        <div className="request-block">
-          <div className="request-block-head">
-            <label>
-              Notes <span className="sub">(optional)</span>
-            </label>
-            <button
-              type="button"
-              className={`btn ${notesExpanded ? "ghost" : "edit"}`}
-              onClick={() => setNotesExpanded((open) => !open)}
-            >
-              {notesExpanded ? "Collapse" : "Expand"}
-            </button>
-          </div>
-          {!notesExpanded ? (
-            <div className="request-collapsed sub">
-              {notes.trim()
-                ? "Notes saved. Press Expand to edit."
-                : "Press Expand to add optional notes for this account."}
-            </div>
-          ) : (
-            <textarea
-              className="notes-input"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Anything useful about this account…"
-              rows={3}
-            />
-          )}
-        </div>
+        <label>
+          Notes <span className="sub">(optional)</span>
+        </label>
+        <textarea
+          className="notes-input notes-autogrow"
+          value={notes}
+          rows={1}
+          placeholder="One line. It grows if you write more."
+          onChange={(e) => {
+            setNotes(e.target.value);
+            e.target.style.height = "auto";
+            e.target.style.height = `${e.target.scrollHeight}px`;
+          }}
+        />
 
         <SearchableSelect
           label="Game"
@@ -3315,6 +3513,163 @@ async function copyAccountName(value, setMessage, setError) {
   }
 }
 
+const ACCOUNT_STATUS_OPTIONS = [
+  { value: "ok", label: "OK" },
+  { value: "paused", label: "Paused" },
+  { value: "suspended", label: "Suspended" },
+];
+
+function accountStatusLabel(value) {
+  return ACCOUNT_STATUS_OPTIONS.find((item) => item.value === value)?.label || "OK";
+}
+
+function AccountStatusControl({ accountName, value, onSaved, setError, setMessage }) {
+  const current = value || "ok";
+  return (
+    <select
+      className={`status-select account-${current}`}
+      value={current}
+      aria-label={`Status for ${accountName}`}
+      title="Account status"
+      onClick={(event) => event.stopPropagation()}
+      onChange={async (event) => {
+        const next = event.target.value;
+        if (next === current) return;
+        try {
+          const saved = await api.updateAccount({
+            account_name: accountName,
+            account_status: next,
+          });
+          setMessage?.(`${accountName} is now ${accountStatusLabel(saved.account_status)}.`);
+          onSaved?.(saved);
+        } catch (err) {
+          setError?.(err.message);
+        }
+      }}
+    >
+      {ACCOUNT_STATUS_OPTIONS.map((item) => (
+        <option key={item.value} value={item.value}>
+          {item.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function AccountNotesEditor({ accountName, notes, onSaved, setError, setMessage }) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(notes || "");
+  const [saving, setSaving] = useState(false);
+  const text = String(notes || "").trim();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  useEffect(() => {
+    if (!editing) setDraft(notes || "");
+  }, [notes, editing]);
+
+  const openPopup = (startEditing) => {
+    setDraft(notes || "");
+    setEditing(startEditing || !text);
+    setOpen(true);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const saved = await api.updateAccount({
+        account_name: accountName,
+        notes: draft,
+      });
+      setEditing(false);
+      setOpen(false);
+      setMessage?.(`Notes updated for ${accountName}.`);
+      onSaved?.(saved);
+    } catch (err) {
+      setError?.(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className="note-chip" onClick={() => openPopup(false)} title={text || "Add a note"}>
+        <span className="note-chip-mark" aria-hidden="true">
+          Note
+        </span>
+        <span className="note-chip-text">{text || "Add note"}</span>
+      </button>
+      {open ? (
+        <div className="modal-backdrop" onClick={() => setOpen(false)}>
+          <div
+            className="modal-card note-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Notes for ${accountName}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="note-modal-head">
+              <div>
+                <div className="sub">Account note</div>
+                <h3>{accountName}</h3>
+              </div>
+              <button type="button" className="btn note-close" onClick={() => setOpen(false)}>
+                <Icon name="close" /> Close
+              </button>
+            </div>
+            {editing ? (
+              <textarea
+                className="notes-input note-modal-input"
+                value={draft}
+                rows={6}
+                autoFocus
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Write a note for this account"
+              />
+            ) : (
+              <div className="note-modal-body">{text || "No note yet."}</div>
+            )}
+            <div className="modal-actions">
+              {editing ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={saving}
+                    onClick={() => {
+                      setDraft(notes || "");
+                      setEditing(false);
+                      if (!text) setOpen(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button type="button" className="btn primary" disabled={saving} onClick={save}>
+                    {saving ? "Saving…" : "Save note"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn edit" onClick={() => setEditing(true)}>
+                  <Icon name="edit" /> Edit note
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function CopyableAccount({ value, setMessage, setError }) {
   const text = String(value || "").trim() || "—";
   return (
@@ -3463,6 +3818,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
+  const [accountStatusFilter, setAccountStatusFilter] = useState("");
   const [jobs, setJobs] = useState([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -3477,11 +3833,12 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
       gameId: gameFilter || undefined,
       account: accountFilter || undefined,
       status: statusFilter || "remaining",
+      accountStatus: accountStatusFilter || undefined,
       kind: kindFilter || undefined,
       dateFrom: bounds.dateFrom,
       dateTo: bounds.dateTo,
     };
-  }, [showFull, gameFilter, accountFilter, statusFilter, kindFilter, dateFilter]);
+  }, [showFull, gameFilter, accountFilter, statusFilter, accountStatusFilter, kindFilter, dateFilter]);
 
   const jobsLenRef = useRef(0);
   jobsLenRef.current = jobs.length;
@@ -3555,13 +3912,19 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
   const gameOptions = useMemo(() => gameSelectOptions(games), [games]);
 
   const hasFilters = Boolean(
-    accountFilter || gameFilter || statusFilter || kindFilter || (dateFilter && dateFilter !== "all")
+    accountFilter ||
+      gameFilter ||
+      statusFilter ||
+      accountStatusFilter ||
+      kindFilter ||
+      (dateFilter && dateFilter !== "all")
   );
 
   const clearFilters = () => {
     setAccountFilter("");
     setGameFilter("");
     setStatusFilter("");
+    setAccountStatusFilter("");
     setKindFilter("");
     setDateFilter("all");
     if (searchParams.get("account")) setSearchParams({}, { replace: true });
@@ -3585,6 +3948,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
       plan: sample.plan_name || "manual",
       proxy: sample.proxy_name || "direct",
       notes: sample.notes || "",
+      accountStatus: sample.account_status || "ok",
       addedAt: sample.created_at,
       remaining: total,
       total,
@@ -3633,7 +3997,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
         </div>
         <div className="actions tight">
           <button type="button" className="btn soft" onClick={() => reload().catch((e) => setError(e.message))}>
-            Refresh
+            <Icon name="refresh" /> Refresh
           </button>
           <button
             type="button"
@@ -3692,13 +4056,13 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
               }
             }}
           >
-            Export Excel
+            <Icon name="export" /> Export Excel
           </button>
           <button type="button" className="btn edit" onClick={() => setShowFull((v) => !v)}>
             {showFull ? "Show next only" : "Show full schedule"}
           </button>
           <Link className="btn primary" to="/jobs">
-            New job
+            <Icon name="plus" /> New job
           </Link>
         </div>
       </div>
@@ -3729,7 +4093,16 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
             </select>
           </div>
           <div>
-            <label>Status</label>
+            <label>Account status</label>
+            <select value={accountStatusFilter} onChange={(e) => setAccountStatusFilter(e.target.value)}>
+              <option value="">All</option>
+              <option value="ok">OK</option>
+              <option value="paused">Paused</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+          <div>
+            <label>Job status</label>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Remaining only</option>
               <option value="all">All statuses</option>
@@ -3794,7 +4167,38 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                       {job.game_name ? `${job.game_name} · ` : ""}
                       {job.plan_name || "manual"}
                     </div>
-                    {job.notes ? <div className="sub account-notes">{job.notes}</div> : null}
+                    <div className="account-meta-row">
+                      <AccountStatusControl
+                        accountName={jobAccountName(job)}
+                        value={job.account_status}
+                        setError={setError}
+                        setMessage={setMessage}
+                        onSaved={(saved) => {
+                          setJobs((prev) =>
+                            prev.map((row) =>
+                              jobAccountName(row).toLowerCase() === jobAccountName(job).toLowerCase()
+                                ? { ...row, notes: saved.notes, account_status: saved.account_status }
+                                : row
+                            )
+                          );
+                        }}
+                      />
+                      <AccountNotesEditor
+                        accountName={jobAccountName(job)}
+                        notes={job.notes}
+                        setError={setError}
+                        setMessage={setMessage}
+                        onSaved={(saved) => {
+                          setJobs((prev) =>
+                            prev.map((row) =>
+                              jobAccountName(row).toLowerCase() === jobAccountName(job).toLowerCase()
+                                ? { ...row, notes: saved.notes, account_status: saved.account_status }
+                                : row
+                            )
+                          );
+                        }}
+                      />
+                    </div>
                   </td>
                   <td>
                     <span className={`kind-tag kind-${kind}`}>{task}</span>
@@ -3848,7 +4252,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                     <div className="row-actions">
                       {!viewingThisAccount && (
                         <button type="button" className="btn btn-info" onClick={() => openAccountDetails(job)}>
-                          See details
+                          <Icon name="eye" /> See details
                         </button>
                       )}
                       {!finished && (
@@ -3866,7 +4270,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                             api.runNow(job.id).then(reload).catch((e) => setError(e.message));
                           }}
                         >
-                          Run now
+                          <Icon name="play" /> Run now
                         </button>
                       )}
                       {job.status === "failed" && (
@@ -3924,7 +4328,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                             .catch((e) => setError(e.message));
                         }}
                       >
-                        Delete
+                        <Icon name="trash" /> Delete
                       </button>
                     </div>
                   </td>
@@ -3982,12 +4386,48 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                   {accountDetails.remaining} matching · showing {jobs.length}
                 </div>
               </div>
-              {accountDetails.notes ? (
-                <div className="account-details-notes">
-                  <div className="sub">Notes</div>
-                  <div className="account-notes">{accountDetails.notes}</div>
-                </div>
-              ) : null}
+              <div>
+                <AccountStatusControl
+                  accountName={accountDetails.account}
+                  value={accountDetails.accountStatus}
+                  setError={setError}
+                  setMessage={setMessage}
+                  onSaved={(saved) => {
+                    setJobs((prev) =>
+                      prev.map((job) =>
+                        jobAccountName(job).toLowerCase() === accountDetails.account.toLowerCase()
+                          ? {
+                              ...job,
+                              notes: saved.notes,
+                              account_status: saved.account_status,
+                            }
+                          : job
+                      )
+                    );
+                  }}
+                />
+              </div>
+              <div className="account-details-notes">
+                <AccountNotesEditor
+                  accountName={accountDetails.account}
+                  notes={accountDetails.notes}
+                  setError={setError}
+                  setMessage={setMessage}
+                  onSaved={(saved) => {
+                    setJobs((prev) =>
+                      prev.map((job) =>
+                        jobAccountName(job).toLowerCase() === accountDetails.account.toLowerCase()
+                          ? {
+                              ...job,
+                              notes: saved.notes,
+                              account_status: saved.account_status,
+                            }
+                          : job
+                      )
+                    );
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -4007,6 +4447,8 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
   const [accountSearch, setAccountSearch] = useState("");
   const [accountQuery, setAccountQuery] = useState("");
   const [sortDir, setSortDir] = useState("desc");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [gameStats, setGameStats] = useState([]);
   const accountsLenRef = useRef(0);
   accountsLenRef.current = accounts.length;
 
@@ -4025,8 +4467,9 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
       dateTo: bounds.dateTo,
       account: accountQuery || undefined,
       sort: sortDir,
+      accountStatus: statusFilter || undefined,
     };
-  }, [gameFilter, dateFilter, accountQuery, sortDir]);
+  }, [gameFilter, dateFilter, accountQuery, sortDir, statusFilter]);
 
   const loadAccounts = async ({
     silent = false,
@@ -4044,6 +4487,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
       setAccounts((prev) => (append ? [...prev, ...items] : items));
       setTotal(page.total != null ? page.total : items.length);
       setHasMore(Boolean(page.has_more));
+      if (!append) setGameStats(page.by_game || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -4083,8 +4527,22 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
   }, [accounts, sortDir]);
 
   const hasFilters = Boolean(
-    gameFilter || accountQuery || (dateFilter && dateFilter !== "all") || sortDir !== "desc"
+    gameFilter ||
+      accountQuery ||
+      statusFilter ||
+      (dateFilter && dateFilter !== "all") ||
+      sortDir !== "desc"
   );
+
+  const patchAccount = (saved) => {
+    setAccounts((prev) =>
+      prev.map((account) =>
+        String(account.account_name || "").toLowerCase() === String(saved.account_name || "").toLowerCase()
+          ? { ...account, notes: saved.notes, account_status: saved.account_status }
+          : account
+      )
+    );
+  };
 
   return (
     <section className="panel">
@@ -4097,7 +4555,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
         </div>
         <div className="actions tight">
           <button type="button" className="btn soft" onClick={() => loadAccounts({ offset: 0 })}>
-            Refresh
+            <Icon name="refresh" /> Refresh
           </button>
           <Link className="btn edit" to="/jobs/scheduled">
             Scheduled
@@ -4138,7 +4596,26 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
               <option value="asc">Oldest first</option>
             </select>
           </div>
+          <div>
+            <label>Account status</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All</option>
+              <option value="ok">OK</option>
+              <option value="paused">Paused</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
         </div>
+        {gameStats.length > 0 && (
+          <div className="active-game-stats" aria-label="Accounts by game">
+            {gameStats.map((row) => (
+              <span key={row.game_name} className="active-game-stat">
+                <strong>{row.count}</strong>
+                <span>{row.game_name}</span>
+              </span>
+            ))}
+          </div>
+        )}
         {hasFilters && (
           <div className="actions tight filter-actions">
             <button
@@ -4150,6 +4627,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
                 setAccountSearch("");
                 setAccountQuery("");
                 setSortDir("desc");
+                setStatusFilter("");
               }}
             >
               Clear filters
@@ -4200,16 +4678,27 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
                               })
                             : "—"}
                         </div>
-                        {account.notes ? (
-                          <div className="sub account-notes">{account.notes}</div>
-                        ) : null}
+                        <AccountStatusControl
+                          accountName={account.account_name}
+                          value={account.account_status}
+                          setError={setError}
+                          setMessage={setMessage}
+                          onSaved={patchAccount}
+                        />
+                        <AccountNotesEditor
+                          accountName={account.account_name}
+                          notes={account.notes}
+                          setError={setError}
+                          setMessage={setMessage}
+                          onSaved={patchAccount}
+                        />
                       </div>
                       <div className="actions tight">
                         <Link
                           className="btn btn-info"
                           to={`/jobs/scheduled?account=${encodeURIComponent(account.account_name)}`}
                         >
-                          Open schedule
+                          <Icon name="eye" /> Open schedule
                         </Link>
                         <button
                           type="button"
@@ -4245,7 +4734,7 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
                             }
                           }}
                         >
-                          Delete
+                          <Icon name="trash" /> Delete
                         </button>
                       </div>
                     </li>
@@ -4280,6 +4769,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("");
   const accountsLenRef = useRef(0);
   accountsLenRef.current = accounts.length;
 
@@ -4294,7 +4784,11 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
       else setLoading(true);
     }
     try {
-      const page = await api.finishedAccounts({ limit, offset });
+      const page = await api.finishedAccounts({
+        limit,
+        offset,
+        accountStatus: statusFilter || undefined,
+      });
       const items = page.items || (Array.isArray(page) ? page : []);
       setAccounts((prev) => (append ? [...prev, ...items] : items));
       setTotal(page.total != null ? page.total : items.length);
@@ -4311,7 +4805,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
 
   useEffect(() => {
     loadAccounts({ offset: 0 });
-  }, []);
+  }, [statusFilter]);
 
   useEffect(() => {
     const tick = () => {
@@ -4321,7 +4815,17 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
     };
     const id = window.setInterval(tick, 5000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [statusFilter]);
+
+  const patchAccount = (saved) => {
+    setAccounts((prev) =>
+      prev.map((account) =>
+        String(account.account_name || "").toLowerCase() === String(saved.account_name || "").toLowerCase()
+          ? { ...account, notes: saved.notes, account_status: saved.account_status }
+          : account
+      )
+    );
+  };
 
   return (
     <section className="panel">
@@ -4335,7 +4839,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
         </div>
         <div className="actions tight">
           <button type="button" className="btn soft" onClick={() => loadAccounts({ offset: 0 })}>
-            Refresh
+            <Icon name="refresh" /> Refresh
           </button>
           {total > 0 && (
             <button
@@ -4363,14 +4867,29 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
                 }
               }}
             >
-              Delete all
+              <Icon name="trash" /> Delete all
             </button>
           )}
         </div>
       </div>
       <div className="panel-body">
+        <div className="filters">
+          <div>
+            <label>Account status</label>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All</option>
+              <option value="ok">OK</option>
+              <option value="paused">Paused</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </div>
+        </div>
         {loading && accounts.length === 0 && <p className="sub">Loading…</p>}
-        {!loading && accounts.length === 0 && <p className="sub">No finished accounts yet.</p>}
+        {!loading && accounts.length === 0 && (
+          <p className="sub">
+            {statusFilter ? "No finished accounts match this status." : "No finished accounts yet."}
+          </p>
+        )}
         {accounts.length > 0 && (
           <p className="sub">
             Showing {accounts.length} of {total}
@@ -4381,6 +4900,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
             <thead>
               <tr>
                 <th>Account</th>
+                <th>Status</th>
                 <th>Game / plan</th>
                 <th>Jobs</th>
                 <th>Finished</th>
@@ -4396,24 +4916,34 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
                       setMessage={setMessage}
                       setError={setError}
                     />
-                    {account.notes ? (
-                      <div className="sub account-notes">{account.notes}</div>
-                    ) : null}
+                    <AccountNotesEditor
+                      accountName={account.account_name}
+                      notes={account.notes}
+                      setError={setError}
+                      setMessage={setMessage}
+                      onSaved={patchAccount}
+                    />
+                  </td>
+                  <td>
+                    <AccountStatusControl
+                      accountName={account.account_name}
+                      value={account.account_status}
+                      setError={setError}
+                      setMessage={setMessage}
+                      onSaved={patchAccount}
+                    />
                   </td>
                   <td>
                     <div>{account.game_name || "—"}</div>
                     <div className="sub">{account.plan_name || "—"}</div>
                   </td>
                   <td>
-                    {account.job_count} total
-                    <div className="sub">
-                      <span className="status done">{account.done_count} ok</span>
-                      {account.failed_count > 0 ? (
-                        <>
-                          {" · "}
-                          <span className="status failed">{account.failed_count} failed</span>
-                        </>
-                      ) : null}
+                    <div className="job-count-stack">
+                      <span className="sub">{account.job_count} total</span>
+                      <div className="job-count-pills">
+                        <span className="status done">{account.done_count} ok</span>
+                        <span className="status failed">{account.failed_count} failed</span>
+                      </div>
                     </div>
                   </td>
                   <td>
@@ -4422,7 +4952,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
                   <td>
                     <div className="row-actions">
                       <Link className="btn btn-info" to={`/history?account=${encodeURIComponent(account.account_name)}`}>
-                        History
+                        <Icon name="eye" /> History
                       </Link>
                       <button
                         className="btn btn-danger"
@@ -4456,7 +4986,7 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
                             .catch((e) => setError(e.message));
                         }}
                       >
-                        Delete
+                        <Icon name="trash" /> Delete
                       </button>
                     </div>
                   </td>
@@ -4871,7 +5401,7 @@ function ProxiesPage({ proxies: proxiesProp, settings, onRefresh, setError, setM
                             .catch((e) => setError(e.message));
                         }}
                       >
-                        Delete
+                        <Icon name="trash" /> Delete
                       </button>
                     </div>
                   </td>

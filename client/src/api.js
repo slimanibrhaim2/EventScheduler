@@ -58,6 +58,7 @@ export const api = {
     if (opts.gameId) params.set("game_id", opts.gameId);
     if (opts.account) params.set("account", opts.account);
     if (opts.status) params.set("status", opts.status);
+    if (opts.accountStatus) params.set("account_status", opts.accountStatus);
     if (opts.kind) params.set("kind", opts.kind);
     if (opts.date) params.set("date", opts.date);
     if (opts.dateFrom) params.set("date_from", opts.dateFrom);
@@ -73,10 +74,13 @@ export const api = {
   runNow: (id, body = {}) =>
     request(`/api/jobs/${id}/run-now`, { method: "POST", body: JSON.stringify(body || {}) }),
   deleteJob: (id) => request(`/api/jobs/${id}`, { method: "DELETE" }),
+  updateAccount: (body) =>
+    request("/api/jobs/accounts", { method: "PATCH", body: JSON.stringify(body) }),
   finishedAccounts: (opts = {}) => {
     const params = new URLSearchParams();
     if (opts.limit != null) params.set("limit", String(opts.limit));
     if (opts.offset != null) params.set("offset", String(opts.offset));
+    if (opts.accountStatus) params.set("account_status", opts.accountStatus);
     const qs = params.toString();
     return request(`/api/jobs/accounts/finished${qs ? `?${qs}` : ""}`);
   },
@@ -91,6 +95,7 @@ export const api = {
       if (opts.dateTo) params.set("date_to", opts.dateTo);
       if (opts.account) params.set("account", opts.account);
       if (opts.sort) params.set("sort", opts.sort);
+      if (opts.accountStatus) params.set("account_status", opts.accountStatus);
     }
     const qs = params.toString();
     return request(`/api/jobs/accounts/active${qs ? `?${qs}` : ""}`);
@@ -151,5 +156,12 @@ export const api = {
     if (opts.dateTo) params.set("date_to", opts.dateTo);
     const qs = params.toString();
     return request(`/api/stats${qs ? `?${qs}` : ""}`);
+  },
+  myStats: (opts = {}) => {
+    const params = new URLSearchParams();
+    if (opts.dateFrom) params.set("date_from", opts.dateFrom);
+    if (opts.dateTo) params.set("date_to", opts.dateTo);
+    const qs = params.toString();
+    return request(`/api/stats/mine${qs ? `?${qs}` : ""}`);
   },
 };

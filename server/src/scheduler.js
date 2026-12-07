@@ -220,6 +220,11 @@ async function claimDueJobs() {
      WHERE id IN (
        SELECT j.id FROM jobs j
        WHERE j.status = 'pending' AND j.run_at <= NOW()
+         AND COALESCE((
+           SELECT s.status FROM account_states s
+           WHERE s.user_id = j.user_id
+             AND s.account_name = LOWER(SPLIT_PART(j.name, ' · ', 1))
+         ), 'ok') = 'ok'
        ORDER BY j.run_at
        LIMIT 20
        FOR UPDATE SKIP LOCKED

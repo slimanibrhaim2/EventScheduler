@@ -4,6 +4,103 @@ const { requireOwner } = require("../middleware/auth");
 
 const router = express.Router();
 
+async function periodGameStats(userId, from, to) {
+  const params = [];
+  const where = [
+    `SPLIT_PART(j.name, ' · ', 1) <> ''`,
+    `j.game_id IS NOT NULL`,
+  ];
+  if (userId) {
+    params.push(userId);
+    where.push(`j.user_id = $${params.length}`);
+  }
+  const having = [
+    `COUNT(*) FILTER (WHERE COALESCE(j.request_kind, '') <> 'notify') > 0`,
+  ];
+  if (from) {
+    params.push(from.toISOString());
+    having.push(`MIN(j.created_at) >= $${params.length}::timestamptz`);
+  }
+  if (to) {
+    params.push(to.toISOString());
+    having.push(`MIN(j.created_at) < $${params.length}::timestamptz`);
+  }
+  const groupUser = userId ? "" : "j.user_id, ";
+  const games = await query(
+    `SELECT game_name, COUNT(*)::int AS count
+     FROM (
+       SELECT MIN(g.name) AS game_name
+       FROM jobs j
+       JOIN games g ON g.id = j.game_id
+       WHERE ${where.join(" AND ")}
+       GROUP BY ${groupUser}LOWER(SPLIT_PART(j.name, ' · ', 1)), j.game_id
+       HAVING ${having.join(" AND ")}
+     ) accounts
+     WHERE game_name IS NOT NULL AND game_name <> ''
+     GROUP BY game_name
+     ORDER BY count DESC, game_name ASC`,
+    params
+  );
+
+  const countParams = [];
+  const countWhere = [`SPLIT_PART(name, ' · ', 1) <> ''`];
+  if (userId) {
+    countParams.push(userId);
+    countWhere.push(`user_id = $${countParams.length}`);
+  }
+  const countHaving = [
+    `COUNT(*) FILTER (WHERE COALESCE(request_kind, '') <> 'notify') > 0`,
+  ];
+  if (from) {
+    countParams.push(from.toISOString());
+    countHaving.push(`MIN(created_at) >= $${countParams.length}::timestamptz`);
+  }
+  if (to) {
+    countParams.push(to.toISOString());
+    countHaving.push(`MIN(created_at) < $${countParams.length}::timestamptz`);
+  }
+  const counts = await query(
+    `SELECT
+       COUNT(*) FILTER (WHERE open_jobs > 0)::int AS active_in_period,
+       COUNT(*) FILTER (WHERE open_jobs = 0)::int AS finished_in_period
+     FROM (
+       SELECT
+         COUNT(*) FILTER (
+           WHERE COALESCE(request_kind, '') <> 'notify'
+             AND status IN ('pending', 'running')
+         )::int AS open_jobs
+       FROM jobs
+       WHERE ${countWhere.join(" AND ")}
+       GROUP BY ${userId ? "" : "user_id, "}LOWER(SPLIT_PART(name, ' · ', 1)), game_id
+       HAVING ${countHaving.join(" AND ")}
+     ) accounts`,
+    countParams
+  );
+
+  return {
+    by_game: games.rows,
+    active_in_period: counts.rows[0]?.active_in_period || 0,
+    finished_in_period: counts.rows[0]?.finished_in_period || 0,
+  };
+}
+
+router.get("/mine", async (req, res) => {
+  const { from, to } = resolveBounds(req);
+  const stats = await periodGameStats(req.appUser.id, from, to);
+  res.json({
+    scope: "user",
+    summary: {
+      active_in_period: stats.active_in_period,
+      finished_in_period: stats.finished_in_period,
+    },
+    by_game: stats.by_game,
+    period: {
+      date_from: from ? from.toISOString() : null,
+      date_to: to ? to.toISOString() : null,
+    },
+  });
+});
+
 router.use(requireOwner);
 
 function resolveBounds(req) {
@@ -69,6 +166,10 @@ router.get("/", async (req, res) => {
   }
   const inPeriodExpr =
     userAccountCase.length === 0 ? "TRUE" : userAccountCase.join(" AND ");
+  const periodOnAccount =
+    userAccountCase.length === 0
+      ? "TRUE"
+      : userAccountCase.map((clause) => clause.replaceAll("a.first_seen", "first_seen")).join(" AND ");
 
   // run subquery params continue after user account params
   const userRunParams = [...userAccountParams];
@@ -83,7 +184,7 @@ router.get("/", async (req, res) => {
   }
   const userRunSql = userRunWhere.join(" AND ");
 
-  const [totals, runs, byDay, byUser, live] = await Promise.all([
+  const [totals, runs, byDay, byUser, live, periodAccounts] = await Promise.all([
     query(
       `SELECT
          (SELECT COUNT(*)::int FROM app_users) AS users_total,
@@ -182,7 +283,9 @@ router.get("/", async (req, res) => {
          COALESCE(rr.runs_ok, 0)::int AS runs_ok,
          COALESCE(rr.runs_failed, 0)::int AS runs_failed,
          COALESCE(rr.runs_total, 0)::int AS runs_total,
-         COALESCE(jj.jobs_total, 0)::int AS jobs_total
+         COALESCE(jj.jobs_total, 0)::int AS jobs_total,
+         COALESCE(af.active_in_period, 0)::int AS active_in_period,
+         COALESCE(af.finished_in_period, 0)::int AS finished_in_period
        FROM app_users u
        LEFT JOIN (
          SELECT user_id, batch_id, MIN(created_at) AS first_seen
@@ -206,7 +309,28 @@ router.get("/", async (req, res) => {
          WHERE ${userRunSql}
          GROUP BY j.user_id
        ) rr ON rr.user_id = u.id
-       GROUP BY u.id, jj.jobs_total, rr.runs_ok, rr.runs_failed, rr.runs_total
+       LEFT JOIN (
+         SELECT
+           user_id,
+           COUNT(*) FILTER (WHERE open_jobs > 0 AND ${periodOnAccount})::int AS active_in_period,
+           COUNT(*) FILTER (WHERE open_jobs = 0 AND work_jobs > 0 AND ${periodOnAccount})::int AS finished_in_period
+         FROM (
+           SELECT
+             user_id,
+             MIN(created_at) AS first_seen,
+             COUNT(*) FILTER (
+               WHERE COALESCE(request_kind, '') <> 'notify'
+                 AND status IN ('pending', 'running')
+             )::int AS open_jobs,
+             COUNT(*) FILTER (WHERE COALESCE(request_kind, '') <> 'notify')::int AS work_jobs
+           FROM jobs
+           WHERE user_id IS NOT NULL
+             AND SPLIT_PART(name, ' · ', 1) <> ''
+           GROUP BY user_id, LOWER(SPLIT_PART(name, ' · ', 1)), game_id
+         ) acct
+         GROUP BY user_id
+       ) af ON af.user_id = u.id
+       GROUP BY u.id, jj.jobs_total, rr.runs_ok, rr.runs_failed, rr.runs_total, af.active_in_period, af.finished_in_period
        ORDER BY accounts_in_period DESC, accounts_total DESC, u.email ASC`,
       userRunParams
     ),
@@ -222,6 +346,25 @@ router.get("/", async (req, res) => {
            ) t
          ) AS active_accounts`
     ),
+    query(
+      `SELECT
+         COUNT(*) FILTER (WHERE open_jobs > 0)::int AS active_in_period,
+         COUNT(*) FILTER (WHERE open_jobs = 0 AND work_jobs > 0)::int AS finished_in_period
+       FROM (
+         SELECT
+           COUNT(*) FILTER (
+             WHERE COALESCE(request_kind, '') <> 'notify'
+               AND status IN ('pending', 'running')
+           )::int AS open_jobs,
+           COUNT(*) FILTER (WHERE COALESCE(request_kind, '') <> 'notify')::int AS work_jobs
+         FROM jobs
+         WHERE user_id IS NOT NULL
+           AND SPLIT_PART(name, ' · ', 1) <> ''
+         GROUP BY user_id, LOWER(SPLIT_PART(name, ' · ', 1)), game_id
+         ${accountHavingSql}
+       ) accounts`,
+      accountParams
+    ),
   ]);
 
   const runRow = runs.rows[0] || {};
@@ -229,15 +372,21 @@ router.get("/", async (req, res) => {
   const runsOk = Number(runRow.runs_ok) || 0;
   const successRate = runsTotal > 0 ? Math.round((runsOk / runsTotal) * 1000) / 10 : null;
 
+  const games = await periodGameStats(null, from, to);
+
   res.json({
+    scope: "owner",
     summary: {
       ...totals.rows[0],
       ...runRow,
       success_rate: successRate,
       active_jobs: live.rows[0]?.active_jobs || 0,
       active_accounts: live.rows[0]?.active_accounts || 0,
+      active_in_period: games.active_in_period,
+      finished_in_period: games.finished_in_period,
       accounts_today: totals.rows[0]?.accounts_in_period || 0,
     },
+    by_game: games.by_game,
     accounts_by_day: byDay.rows,
     users: byUser.rows,
     period: {

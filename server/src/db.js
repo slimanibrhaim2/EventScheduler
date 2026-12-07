@@ -86,6 +86,14 @@ async function migrate() {
     ALTER TABLE games ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT '';
     ALTER TABLE jobs ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';
     ALTER TABLE plans ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE;
+
+    CREATE TABLE IF NOT EXISTS account_states (
+      user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+      account_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ok',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, account_name)
+    );
     UPDATE games SET updated_at = created_at WHERE updated_at IS NULL OR updated_at < created_at;
 
     CREATE TABLE IF NOT EXISTS user_settings (
