@@ -4833,8 +4833,8 @@ function FinishedAccountsPage({ onRefresh, setError, setMessage }) {
         <div>
           <h2>Finished accounts</h2>
           <p className="sub">
-            Accounts whose plan jobs are all done or failed. Auto-removed after 20 days with jobs, history,
-            request data, and unused account proxies. Auto-refreshes every 5s.
+            Accounts whose plan jobs are all done or failed. They stay, with their jobs, history, and request data.
+            Auto-refreshes every 5s.
           </p>
         </div>
         <div className="actions tight">
@@ -5590,7 +5590,7 @@ function HistoryPage({ games }) {
         <div>
           <h2>Run history</h2>
           <p className="sub">
-            Finished accounts are removed automatically 20 days after they complete (jobs, history, request data, and unused account proxies).
+            Finished accounts stay, with their jobs, history, and request data.
           </p>
         </div>
         <button type="button" className="btn" onClick={() => loadRuns().catch((err) => setError(err.message))}>

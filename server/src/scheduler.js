@@ -281,20 +281,6 @@ function startScheduler() {
     }
   });
 
-  // Daily: remove finished accounts, history, and unused account proxies after retention.
-  cron.schedule("15 3 * * *", async () => {
-    try {
-      const { deletedJobs, deletedProxies } = await purgeFinishedAccounts();
-      if (deletedJobs > 0 || deletedProxies > 0) {
-        console.log(
-          `finished cleanup: deleted ${deletedJobs} job(s) and ${deletedProxies} proxy(ies) finished more than ${HISTORY_RETENTION_DAYS} days ago`
-        );
-      }
-    } catch (err) {
-      console.error("finished cleanup error:", err.message);
-    }
-  });
-
   console.log("scheduler started (every minute)");
 }
 
