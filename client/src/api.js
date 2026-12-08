@@ -76,6 +76,12 @@ export const api = {
   deleteJob: (id) => request(`/api/jobs/${id}`, { method: "DELETE" }),
   updateAccount: (body) =>
     request("/api/jobs/accounts", { method: "PATCH", body: JSON.stringify(body) }),
+  accountSchedule: (accountName) =>
+    request(`/api/jobs/accounts/schedule?account_name=${encodeURIComponent(accountName)}`),
+  shiftAccountPlan: (body) =>
+    request("/api/jobs/accounts/shift", { method: "POST", body: JSON.stringify(body) }),
+  replanAccount: (body) =>
+    request("/api/jobs/accounts/replan", { method: "POST", body: JSON.stringify(body) }),
   finishedAccounts: (opts = {}) => {
     const params = new URLSearchParams();
     if (opts.limit != null) params.set("limit", String(opts.limit));

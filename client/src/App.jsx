@@ -3556,6 +3556,266 @@ function AccountStatusControl({ accountName, value, onSaved, setError, setMessag
   );
 }
 
+function splitSendAt(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { send_date: "", send_time: "" };
+  const pad = (n) => String(n).padStart(2, "0");
+  return {
+    send_date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    send_time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
+function formatShiftWhen(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function ShiftAccountPlan({ accountName, setError, setMessage, onShifted }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [schedule, setSchedule] = useState(null);
+  const [days, setDays] = useState("4");
+  const [drafts, setDrafts] = useState([]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const data = await api.accountSchedule(accountName);
+      setSchedule(data);
+      setDrafts(
+        (data.remaining || []).map((row) => {
+          const send = splitSendAt(row.run_at);
+          return {
+            level: row.level,
+            time_value: row.time_value || "",
+            ...send,
+            base_date: send.send_date,
+            base_time: send.send_time,
+            notify_after_days: row.notify_after_days || 0,
+            notify_note: row.notify_note || "",
+          };
+        })
+      );
+      setError?.("");
+    } catch (err) {
+      setError?.(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openPopup = () => {
+    setDays("4");
+    setOpen(true);
+    load().catch(() => {});
+  };
+
+  const remaining = schedule?.remaining || [];
+
+  const shiftDays = useMemo(() => {
+    const count = Number(days);
+    if (!Number.isInteger(count) || count === 0 || count < -2 || count > 10) return null;
+    return count;
+  }, [days]);
+
+  const updateDraft = (index, patch) => {
+    setDrafts((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  };
+
+  const applyShift = () => {
+    if (shiftDays == null) {
+      setError?.("Use −2 to 10 days, not 0.");
+      return;
+    }
+    setDrafts((prev) =>
+      prev.map((row) => {
+        if (!row.send_date || !row.send_time || !row.base_date || !row.base_time) return row;
+        const next = new Date(`${row.send_date}T${row.send_time}`);
+        next.setDate(next.getDate() + shiftDays);
+        const origin = new Date(`${row.base_date}T${row.base_time}`);
+        const earliest = new Date(origin);
+        earliest.setDate(earliest.getDate() - 2);
+        const latest = new Date(origin);
+        latest.setDate(latest.getDate() + 10);
+        if (next < earliest) return { ...row, ...splitSendAt(earliest) };
+        if (next > latest) return { ...row, ...splitSendAt(latest) };
+        return { ...row, ...splitSendAt(next) };
+      })
+    );
+    setError?.("");
+    window.setTimeout(() => {
+      document.getElementById("remaining-plan")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 0);
+  };
+
+  const applyPlan = async () => {
+    setSaving(true);
+    try {
+      const result = await api.replanAccount({
+        account_name: accountName,
+        steps: drafts.map((row) => ({
+          level: row.level,
+          run_at: row.send_date && row.send_time ? new Date(`${row.send_date}T${row.send_time}`).toISOString() : null,
+          time_value: String(row.time_value || "").trim(),
+          notify_after_days: Number(row.notify_after_days) || 0,
+          notify_note: row.notify_note || "",
+        })),
+      });
+      setMessage?.(
+        `Updated the remaining plan for ${accountName} (${result.count} jobs). Days with no level only send a session.`
+      );
+      setOpen(false);
+      onShifted?.();
+    } catch (err) {
+      setError?.(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className="btn edit" onClick={openPopup}>
+        <Icon name="calendar" /> Update plan
+      </button>
+      {open ? (
+        <div className="modal-backdrop" onClick={() => setOpen(false)}>
+          <div
+            className="modal-card note-modal shift-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Shift plan for ${accountName}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="note-modal-head">
+              <div>
+                <div className="sub">This account only</div>
+                <h3>{accountName}</h3>
+              </div>
+              <button type="button" className="btn note-close" onClick={() => setOpen(false)}>
+                <Icon name="close" /> Close
+              </button>
+            </div>
+            <p className="sub">Only this account. Sent levels stay. Shift updates the dates below. Save writes them.</p>
+            {loading && <p className="sub">Loading schedule…</p>}
+            {!loading && schedule && (
+              <>
+                <p className="sub">
+                  Last sent:{" "}
+                  <strong>
+                    {schedule.last_sent
+                      ? `${schedule.last_sent.level} · ${formatShiftWhen(schedule.last_sent.run_at)}`
+                      : "nothing sent yet"}
+                  </strong>
+                  {" · "}
+                  Next to send:{" "}
+                  <strong>
+                    {schedule.next_level
+                      ? `${schedule.next_level.level} · ${formatShiftWhen(schedule.next_level.run_at)}`
+                      : "nothing waiting"}
+                  </strong>
+                </p>
+                <div className="shift-fields">
+                  <label>
+                    Shift the rest by days
+                    <input
+                      type="number"
+                      step="1"
+                      min="-2"
+                      max="10"
+                      value={days}
+                      onChange={(event) => setDays(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={remaining.length === 0 || shiftDays == null}
+                    onClick={applyShift}
+                  >
+                    Shift from next level
+                  </button>
+                </div>
+                <p className="sub">−2 to 10 days, not 0. Updates the table only. Save to keep it.</p>
+                {remaining.length === 0 ? <p className="sub">Nothing is still waiting to send.</p> : null}
+                <h3 id="remaining-plan" className="settings-section-title">New plan for the rest</h3>
+                <p className="sub">Changed rows are highlighted. Save to keep them. Empty days get a rising session.</p>
+                <div className="shift-plan-list">
+                  {drafts.map((row, index) => (
+                    <div
+                      key={row.level}
+                      className={`shift-plan-row${
+                        row.send_date !== row.base_date || row.send_time !== row.base_time ? " is-shifted" : ""
+                      }`}
+                    >
+                      <strong className="shift-plan-level">{row.level}</strong>
+                      <label>
+                        time_spent
+                        <input
+                          value={row.time_value}
+                          inputMode="numeric"
+                          onChange={(event) => updateDraft(index, { time_value: event.target.value.replace(/\D/g, "").slice(0, 6) })}
+                        />
+                      </label>
+                      <label>
+                        Send date
+                        <input
+                          type="date"
+                          value={row.send_date}
+                          onChange={(event) => updateDraft(index, { send_date: event.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Send time
+                        <input
+                          type="time"
+                          value={row.send_time}
+                          onChange={(event) => updateDraft(index, { send_time: event.target.value })}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={saving || loading || drafts.length === 0}
+                onClick={applyPlan}
+              >
+                {saving ? "Saving…" : "Save remaining plan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function AccountNotesEditor({ accountName, notes, onSaved, setError, setMessage }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -4361,9 +4621,17 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                   setError={setError}
                 />
               </h3>
-              <button type="button" className="btn btn-danger" onClick={deleteWholeAccount}>
-                Delete account
-              </button>
+              <div className="actions tight">
+                <ShiftAccountPlan
+                  accountName={accountDetails.account}
+                  setError={setError}
+                  setMessage={setMessage}
+                  onShifted={() => reload().catch((err) => setError(err.message))}
+                />
+                <button type="button" className="btn btn-danger" onClick={deleteWholeAccount}>
+                  <Icon name="trash" /> Delete account
+                </button>
+              </div>
             </div>
             <div className="account-details-grid">
               <div>
@@ -4387,6 +4655,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                 </div>
               </div>
               <div>
+                <div className="sub">Status</div>
                 <AccountStatusControl
                   accountName={accountDetails.account}
                   value={accountDetails.accountStatus}
@@ -4408,6 +4677,7 @@ function ScheduledJobsPage({ games, onRefresh, setError, setMessage }) {
                 />
               </div>
               <div className="account-details-notes">
+                <div className="sub">Note</div>
                 <AccountNotesEditor
                   accountName={accountDetails.account}
                   notes={accountDetails.notes}
@@ -4694,6 +4964,18 @@ function ActiveAccountsPage({ games, onRefresh, setError, setMessage }) {
                         />
                       </div>
                       <div className="actions tight">
+                        <ShiftAccountPlan
+                          accountName={account.account_name}
+                          setError={setError}
+                          setMessage={setMessage}
+                          onShifted={() =>
+                            loadAccounts({
+                              silent: true,
+                              offset: 0,
+                              limit: Math.max(PAGE_SIZE, accountsLenRef.current || PAGE_SIZE),
+                            }).catch(() => {})
+                          }
+                        />
                         <Link
                           className="btn btn-info"
                           to={`/jobs/scheduled?account=${encodeURIComponent(account.account_name)}`}

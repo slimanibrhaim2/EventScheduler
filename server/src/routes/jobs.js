@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const express = require("express");
-const { query } = require("../db");
+const { query, pool } = require("../db");
 const { parseRawHttp } = require("../parseHttp");
 const {
   applyTemplate,
@@ -12,6 +12,7 @@ const {
 const { executeJob } = require("../scheduler");
 const { createFleetProxyForAccount } = require("../fleetProxy");
 const { deleteJobsAndOrphanProxies } = require("../cleanupFinished");
+const { createScheduledJobs } = require("../schedulePlan");
 
 const router = express.Router();
 
@@ -418,277 +419,20 @@ router.post("/from-plan", async (req, res) => {
 
   const noise = await getNoiseSetting(userId);
   const batchId = crypto.randomUUID();
-  const startedAt = new Date();
-  const created = [];
-  // Every event must be preceded by a session within this window.
-  const SESSION_COVER_MS = 20 * 60 * 1000;
-  const MIN_GAP_MS = 30000;
+  const created = await createScheduledJobs({
+    parsed,
+    steps: steps.rows,
+    accountName,
+    userId,
+    gameId: game_id,
+    planId: plan_id,
+    proxyId: resolvedProxyId,
+    batchId,
+    notes: accountNotes,
+    startedAt: new Date(),
+    noise,
+  });
 
-  const byDay = new Map();
-  for (const step of steps.rows) {
-    const day = Number(step.delay_days) || 0;
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day).push(step);
-  }
-
-  const maxDay = Math.max(...[...byDay.keys()]);
-  let lastTimeSpent = 0;
-  let lastEventToken = "";
-  let lastEventDay = -1;
-
-  function sortedDayEvents(d) {
-    return (byDay.get(d) || []).slice().sort((a, b) => minutesOfDay(a) - minutesOfDay(b));
-  }
-
-  function dayFirstTimeValue(d) {
-    const events = sortedDayEvents(d);
-    if (!events.length) return null;
-    const n = Number(events[0].time_value);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  function dayLastTimeValue(d) {
-    const events = sortedDayEvents(d);
-    if (!events.length) return null;
-    const n = Number(events[events.length - 1].time_value);
-    return Number.isFinite(n) ? n : null;
-  }
-
-  /** Prefer the next upcoming event token; fall back to the last one already used. */
-  function nextEventTokenFrom(fromDay) {
-    for (let d = fromDay; d <= maxDay; d += 1) {
-      const events = sortedDayEvents(d);
-      if (events.length > 0) {
-        return String(events[0].variable_value || "");
-      }
-    }
-    return lastEventToken || "";
-  }
-
-  function nextEventDayFrom(fromDay) {
-    for (let d = fromDay; d <= maxDay; d += 1) {
-      if (sortedDayEvents(d).length > 0) return d;
-    }
-    return null;
-  }
-
-  /**
-   * Empty-day sessions: linearly interpolate time_spent between previous and next event days
-   * so values rise each day and stay below the next event.
-   * Example: day1=100, day4=160 → day2≈120, day3≈140.
-   */
-  function emptyDaySessionTimeSpent(day) {
-    const TIME_SPENT_MAX = 999999;
-    const nextDay = nextEventDayFrom(day);
-    const prevDay = lastEventDay;
-    const prevT = Number(lastTimeSpent) || 0;
-
-    let value;
-    if (nextDay == null) {
-      // Past the last event: keep climbing gently.
-      value = prevT + Math.max(30, Math.floor((Number(noise) || 300) / 3));
-    } else {
-      const nextTRaw = dayFirstTimeValue(nextDay);
-      const nextT = nextTRaw == null ? prevT + 300 : nextTRaw;
-      const startDay = prevDay >= 0 ? prevDay : -1;
-      const startT = prevDay >= 0 ? prevT : 0;
-      const span = nextDay - startDay;
-      if (span <= 0) {
-        value = Math.min(prevT + 30, Math.max(0, nextT - 90));
-      } else {
-        const fraction = (day - startDay) / span;
-        value = startT + (nextT - startT) * fraction;
-        // Stay below next event (leave room for pre-event session noise + event bump).
-        const ceiling = Math.max(startT, nextT - 90);
-        value = Math.min(value, ceiling);
-      }
-    }
-
-    // Always increase vs previous job, but never reach/exceed next event when known.
-    value = Math.max(value, prevT + 1);
-    const nextTCap = nextDay != null ? dayFirstTimeValue(nextDay) : null;
-    if (nextTCap != null) {
-      value = Math.min(value, Math.max(prevT + 1, nextTCap - 61));
-    }
-    value = Math.min(TIME_SPENT_MAX, Math.max(0, Math.round(value)));
-    return String(value);
-  }
-
-  async function createSessionJob({ day, runAt, timeSpent, label, eventToken }) {
-    const token = String(eventToken || lastEventToken || "");
-    const sessionTemplate = withEndpoint(parsed, "session");
-    const sessionFilled = applyTemplate(sessionTemplate, {
-      event_token: token,
-      value: token,
-      time_spent: timeSpent,
-      time_value: timeSpent,
-      variable_name: label,
-    });
-    return insertJob({
-      name: `${accountName} · ${label}`,
-      filled: sessionFilled,
-      runAt,
-      proxy_id: resolvedProxyId,
-      user_id: userId,
-      game_id,
-      plan_id,
-      plan_step_id: null,
-      batch_id: batchId,
-      request_kind: "session",
-      notes: accountNotes,
-    });
-  }
-
-  for (let day = 0; day <= maxDay; day += 1) {
-    const dayEvents = sortedDayEvents(day);
-
-    // Day with no events: still send one daily session.
-    // time_spent rises toward the next event; event_token comes from that next event.
-    // Never fire immediately — wait at least 30 minutes from account add.
-    if (dayEvents.length === 0) {
-      const sessionTimeSpent = emptyDaySessionTimeSpent(day);
-      lastTimeSpent = Number(sessionTimeSpent) || lastTimeSpent;
-      const MIN_EMPTY_SESSION_MS = 30 * 60 * 1000;
-      let sessionAt = addDelay(startedAt, { delay_days: day, delay_hours: 0, delay_minutes: 0 });
-      const earliest = new Date(startedAt.getTime() + MIN_EMPTY_SESSION_MS);
-      if (sessionAt < earliest) sessionAt = earliest;
-      created.push(
-        await createSessionJob({
-          day,
-          runAt: sessionAt,
-          timeSpent: sessionTimeSpent,
-          label: `Day ${day} session`,
-          eventToken: nextEventTokenFrom(day),
-        })
-      );
-      continue;
-    }
-
-    let coveringSessionAt = null;
-    let previousAt = null;
-    let sessionIndex = 0;
-    let lastSessionTimeSpent = Number(lastTimeSpent) || 0;
-
-    for (const step of dayEvents) {
-      const gapMs = randomSessionEventGapMs();
-      const nextEventToken = String(step.variable_value || "");
-      const baseTime = Number(step.time_value) || lastTimeSpent || 0;
-
-      let eventAt = addDelay(startedAt, step);
-      if (previousAt && eventAt.getTime() - previousAt.getTime() < MIN_GAP_MS) {
-        eventAt = new Date(previousAt.getTime() + gapMs);
-      }
-      if (eventAt < startedAt) eventAt = new Date(startedAt.getTime() + gapMs);
-
-      const needsNewSession =
-        !coveringSessionAt || eventAt.getTime() - coveringSessionAt.getTime() > SESSION_COVER_MS;
-
-      if (needsNewSession) {
-        let sessionAt = new Date(eventAt.getTime() - gapMs);
-        if (previousAt && sessionAt <= previousAt) {
-          sessionAt = new Date(previousAt.getTime() + randomSessionEventGapMs());
-        }
-        if (sessionAt < startedAt) sessionAt = new Date(startedAt.getTime());
-        if (sessionAt.getTime() + MIN_GAP_MS > eventAt.getTime()) {
-          eventAt = new Date(sessionAt.getTime() + gapMs);
-        }
-
-        // Noise on session around the event's planned time, but never below prior sessions.
-        // Event will be this session + 30–60s.
-        let sessionNum = Number(addTimeSpentNoise(baseTime, noise)) || 0;
-        sessionNum = Math.max(sessionNum, (Number(lastTimeSpent) || 0) + 1);
-        const sessionTimeSpent = String(Math.min(999999, sessionNum));
-        lastSessionTimeSpent = sessionNum;
-        lastTimeSpent = lastSessionTimeSpent;
-
-        sessionIndex += 1;
-        const label =
-          sessionIndex === 1 && dayEvents.length === 1
-            ? `Day ${day} session`
-            : `Day ${day} session ${sessionIndex}`;
-
-        created.push(
-          await createSessionJob({
-            day,
-            runAt: sessionAt,
-            timeSpent: sessionTimeSpent,
-            label,
-            eventToken: nextEventToken,
-          })
-        );
-        coveringSessionAt = sessionAt;
-        previousAt = sessionAt;
-      }
-
-      if (previousAt && eventAt.getTime() - previousAt.getTime() < MIN_GAP_MS) {
-        eventAt = new Date(previousAt.getTime() + randomSessionEventGapMs());
-      }
-
-      const eventTimeSpent = bumpTimeSpentAfterSession(lastSessionTimeSpent, 30, 60);
-      lastTimeSpent = Number(eventTimeSpent) || lastTimeSpent;
-
-      const eventTemplate = withEndpoint(parsed, "event");
-      const eventFilled = applyTemplate(eventTemplate, {
-        event_token: nextEventToken,
-        value: nextEventToken,
-        time_spent: eventTimeSpent,
-        time_value: eventTimeSpent,
-        variable_name: step.variable_name,
-      });
-
-      created.push(
-        await insertJob({
-          name: `${accountName} · ${step.variable_name}`,
-          filled: eventFilled,
-          runAt: eventAt,
-          proxy_id: resolvedProxyId,
-          user_id: userId,
-          game_id,
-          plan_id,
-          plan_step_id: step.id,
-          batch_id: batchId,
-          request_kind: "event",
-          notes: accountNotes,
-        })
-      );
-
-      const notifyAfterDays = Math.max(0, Math.floor(Number(step.notify_after_days) || 0));
-      const notifyNote = String(step.notify_note || "").trim();
-      if (notifyAfterDays > 0) {
-        const remindAt = new Date(eventAt.getTime() + notifyAfterDays * 24 * 60 * 60 * 1000);
-        created.push(
-          await insertJob({
-            name: `${accountName} · Reminder · ${step.variable_name}`,
-            filled: {
-              method: "NOTIFY",
-              url: "internal://telegram-reminder",
-              headers: {},
-              body: JSON.stringify({
-                after_days: notifyAfterDays,
-                level: step.variable_name,
-                note:
-                  notifyNote ||
-                  `Reminder ${notifyAfterDays} day${notifyAfterDays === 1 ? "" : "s"} after ${step.variable_name}`,
-              }),
-            },
-            runAt: remindAt,
-            proxy_id: null,
-            user_id: userId,
-            game_id,
-            plan_id,
-            plan_step_id: step.id,
-            batch_id: batchId,
-            request_kind: "notify",
-            notes: accountNotes,
-          })
-        );
-      }
-
-      if (nextEventToken) lastEventToken = nextEventToken;
-      lastEventDay = day;
-      previousAt = eventAt;
-    }
-  }
 
   res.status(201).json({
     batch_id: batchId,
@@ -1074,6 +818,324 @@ router.patch("/accounts", async (req, res) => {
     notes: current.rows[0]?.notes || "",
     account_status: current.rows[0]?.account_status || "ok",
   });
+});
+
+function readBodyNumber(body, key) {
+  const text = String(body || "");
+  const json = text.match(new RegExp(`"${key}"\\s*:\\s*"?(\\d+)`, "i"));
+  if (json) return Number(json[1]);
+  const qs = text.match(new RegExp(`${key}=(\\d+)`, "i"));
+  return qs ? Number(qs[1]) : 0;
+}
+
+function readBodyToken(body) {
+  const text = String(body || "");
+  const json = text.match(/"event_token"\s*:\s*"([^"]*)"/i);
+  if (json) return json[1];
+  const qs = text.match(/event_token=([^&\s"]+)/i);
+  return qs ? decodeURIComponent(qs[1]) : "";
+}
+
+function delayFromNow(runAt) {
+  const target = new Date(runAt);
+  let diffMin = Math.round((target.getTime() - Date.now()) / 60000);
+  if (!Number.isFinite(diffMin) || diffMin < 0) diffMin = 0;
+  return {
+    delay_days: Math.floor(diffMin / 1440),
+    delay_hours: Math.floor((diffMin % 1440) / 60),
+    delay_minutes: diffMin % 60,
+  };
+}
+
+router.get("/accounts/schedule", async (req, res) => {
+  const accountName = String(req.query.account_name || "").trim();
+  if (!accountName) {
+    return res.status(400).json({ error: "account_name is required" });
+  }
+
+  const events = await query(
+    `SELECT j.id,
+            SPLIT_PART(j.name, ' · ', 2) AS level,
+            j.status,
+            j.run_at,
+            j.body,
+            j.plan_step_id,
+            COALESCE(s.time_value, '') AS time_value,
+            COALESCE(s.notify_after_days, 0) AS notify_after_days,
+            COALESCE(s.notify_note, '') AS notify_note,
+            COALESCE(v.value, '') AS variable_value
+     FROM jobs j
+     LEFT JOIN plan_steps s ON s.id = j.plan_step_id
+     LEFT JOIN game_variables v ON v.id = s.variable_id
+     WHERE j.user_id = $1
+       AND LOWER(SPLIT_PART(j.name, ' · ', 1)) = LOWER($2)
+       AND COALESCE(j.request_kind, '') = 'event'
+     ORDER BY j.run_at ASC, j.id ASC`,
+    [req.appUser.id, accountName]
+  );
+
+  if (events.rows.length === 0) {
+    const anyJob = await query(
+      `SELECT 1 FROM jobs
+       WHERE user_id = $1
+         AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+       LIMIT 1`,
+      [req.appUser.id, accountName]
+    );
+    if (!anyJob.rows[0]) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+  }
+
+  const lastSent = [...events.rows].reverse().find((row) => row.status === "done") || null;
+  const nextLevel = events.rows.find((row) => row.status === "pending") || null;
+  const remaining = events.rows
+    .filter((row) => row.status === "pending")
+    .map((row) => {
+      const delay = delayFromNow(row.run_at);
+      const planned = String(row.time_value || "").trim();
+      return {
+        id: row.id,
+        level: row.level,
+        run_at: row.run_at,
+        plan_step_id: row.plan_step_id,
+        variable_value: row.variable_value || readBodyToken(row.body),
+        time_value: String(readBodyNumber(row.body, "time_spent") || planned || ""),
+        notify_after_days: Number(row.notify_after_days) || 0,
+        notify_note: row.notify_note || "",
+        ...delay,
+      };
+    });
+  res.json({
+    account_name: accountName,
+    last_sent: lastSent
+      ? { level: lastSent.level, run_at: lastSent.run_at }
+      : null,
+    next_level: nextLevel
+      ? { level: nextLevel.level, run_at: nextLevel.run_at }
+      : null,
+    remaining,
+  });
+});
+
+router.post("/accounts/shift", async (req, res) => {
+  const accountName = String(req.body?.account_name || "").trim();
+  const days = Number(req.body?.days);
+  if (!accountName) {
+    return res.status(400).json({ error: "account_name is required" });
+  }
+  if (!Number.isInteger(days) || days === 0 || days < -2 || days > 10) {
+    return res.status(400).json({ error: "Use −2 to 10 days, not 0" });
+  }
+
+  const owned = await query(
+    `SELECT 1 FROM jobs
+     WHERE user_id = $1
+       AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+     LIMIT 1`,
+    [req.appUser.id, accountName]
+  );
+  if (!owned.rows[0]) {
+    return res.status(404).json({ error: "Account not found" });
+  }
+
+  const next = await query(
+    `SELECT SPLIT_PART(name, ' · ', 2) AS level, run_at
+     FROM jobs
+     WHERE user_id = $1
+       AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+       AND COALESCE(request_kind, '') = 'event'
+       AND status = 'pending'
+     ORDER BY run_at ASC, id ASC
+     LIMIT 1`,
+    [req.appUser.id, accountName]
+  );
+  if (!next.rows[0]) {
+    return res.status(400).json({ error: "No level is waiting to be sent" });
+  }
+
+  const lastSent = await query(
+    `SELECT run_at
+     FROM jobs
+     WHERE user_id = $1
+       AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+       AND COALESCE(request_kind, '') = 'event'
+       AND status = 'done'
+     ORDER BY run_at DESC, id DESC
+     LIMIT 1`,
+    [req.appUser.id, accountName]
+  );
+  const cutoff = lastSent.rows[0]?.run_at || null;
+  const seconds = days * 24 * 60 * 60;
+
+  const updated = await query(
+    `UPDATE jobs
+     SET run_at = run_at + ($4::int * INTERVAL '1 second'),
+         updated_at = NOW()
+     WHERE user_id = $1
+       AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+       AND status = 'pending'
+       AND ($3::timestamptz IS NULL OR run_at > $3::timestamptz)
+     RETURNING id`,
+    [req.appUser.id, accountName, cutoff, seconds]
+  );
+
+  if (updated.rows.length === 0) {
+    return res.status(400).json({ error: "Nothing waiting to shift" });
+  }
+
+  res.json({
+    account_name: accountName,
+    next_level: next.rows[0].level,
+    shifted: updated.rows.length,
+    seconds,
+  });
+});
+
+router.post("/accounts/replan", async (req, res) => {
+  const accountName = String(req.body?.account_name || "").trim();
+  const incoming = Array.isArray(req.body?.steps) ? req.body.steps : null;
+  if (!accountName) {
+    return res.status(400).json({ error: "account_name is required" });
+  }
+  if (!incoming || incoming.length === 0) {
+    return res.status(400).json({ error: "Add the remaining levels" });
+  }
+
+  const events = await query(
+    `SELECT j.id,
+            SPLIT_PART(j.name, ' · ', 2) AS level,
+            j.status,
+            j.body,
+            j.plan_step_id,
+            j.proxy_id,
+            j.game_id,
+            j.plan_id,
+            j.batch_id,
+            j.notes,
+            j.method,
+            j.url,
+            j.headers,
+            COALESCE(v.value, '') AS variable_value
+     FROM jobs j
+     LEFT JOIN plan_steps s ON s.id = j.plan_step_id
+     LEFT JOIN game_variables v ON v.id = s.variable_id
+     WHERE j.user_id = $1
+       AND LOWER(SPLIT_PART(j.name, ' · ', 1)) = LOWER($2)
+       AND COALESCE(j.request_kind, '') = 'event'
+     ORDER BY j.run_at ASC, j.id ASC`,
+    [req.appUser.id, accountName]
+  );
+  if (events.rows.length === 0) {
+    return res.status(404).json({ error: "Account not found" });
+  }
+
+  const pending = events.rows.filter((row) => row.status === "pending");
+  if (pending.length === 0) {
+    return res.status(400).json({ error: "No level is waiting to be sent" });
+  }
+
+  const byLevel = new Map();
+  for (const step of incoming) {
+    const key = String(step.level || "").trim().toLowerCase();
+    if (!key || byLevel.has(key)) {
+      return res.status(400).json({ error: "Each remaining level must be listed once" });
+    }
+    byLevel.set(key, step);
+  }
+  if (byLevel.size !== pending.length) {
+    return res.status(400).json({ error: "The new plan must include every level that has not been sent yet" });
+  }
+
+  const steps = [];
+  for (const row of pending) {
+    const step = byLevel.get(String(row.level).trim().toLowerCase());
+    if (!step) {
+      return res.status(400).json({ error: `Missing remaining level ${row.level}` });
+    }
+    const runAt = step.run_at ? new Date(step.run_at) : null;
+    const hasRunAt = runAt && !Number.isNaN(runAt.getTime());
+    const delayDays = Math.floor(Number(step.delay_days) || 0);
+    const delayHours = Math.floor(Number(step.delay_hours) || 0);
+    const delayMinutes = Math.floor(Number(step.delay_minutes) || 0);
+    if (!hasRunAt && (delayDays < 0 || delayDays > 365 || delayHours < 0 || delayHours > 23 || delayMinutes < 0 || delayMinutes > 59)) {
+      return res.status(400).json({ error: `Send time for ${row.level} is missing` });
+    }
+    const timeValue = String(step.time_value ?? "").trim();
+    if (timeValue && !/^\d{1,6}$/.test(timeValue)) {
+      return res.status(400).json({ error: `time_spent for ${row.level} must be up to 6 digits` });
+    }
+    const notifyAfterDays = Math.max(0, Math.floor(Number(step.notify_after_days) || 0));
+    steps.push({
+      id: row.plan_step_id,
+      variable_name: row.level,
+      variable_value: row.variable_value || readBodyToken(row.body),
+      delay_days: delayDays,
+      delay_hours: delayHours,
+      delay_minutes: delayMinutes,
+      run_at: hasRunAt ? runAt.toISOString() : null,
+      keep_time_spent: true,
+      time_value: timeValue,
+      notify_after_days: notifyAfterDays,
+      notify_note: String(step.notify_note || "").trim(),
+    });
+  }
+
+  steps.sort((a, b) => {
+    const at = (step) => (step.run_at ? new Date(step.run_at).getTime() : step.delay_days * 1440 + step.delay_hours * 60 + step.delay_minutes);
+    return at(a) - at(b);
+  });
+
+  const sample = pending[0];
+  const headers = sample.headers && typeof sample.headers === "object" ? sample.headers : {};
+  const parsed = {
+    method: sample.method || "POST",
+    url: sample.url,
+    headers,
+    body: sample.body || "",
+  };
+  const lastDone = [...events.rows].reverse().find((row) => row.status === "done");
+  const noise = await getNoiseSetting(req.appUser.id);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const db = (text, params) => client.query(text, params);
+    await db(
+      `DELETE FROM jobs
+       WHERE user_id = $1
+         AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)
+         AND status = 'pending'`,
+      [req.appUser.id, accountName]
+    );
+    const created = await createScheduledJobs({
+      parsed,
+      steps,
+      accountName,
+      userId: req.appUser.id,
+      gameId: sample.game_id,
+      planId: sample.plan_id,
+      proxyId: sample.proxy_id,
+      batchId: sample.batch_id,
+      notes: sample.notes || "",
+      startedAt: new Date(),
+      noise,
+      initialTimeSpent: lastDone ? readBodyNumber(lastDone.body, "time_spent") : 0,
+      initialEventToken: lastDone ? readBodyToken(lastDone.body) : "",
+      db,
+    });
+    await client.query("COMMIT");
+    res.json({
+      account_name: accountName,
+      count: created.length,
+      next_level: steps[0]?.variable_name || null,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(400).json({ error: err.message || "Could not update the remaining plan" });
+  } finally {
+    client.release();
+  }
 });
 
 router.post("/accounts/delete", deleteNamedAccount);
