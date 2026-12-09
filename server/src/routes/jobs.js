@@ -1101,6 +1101,13 @@ router.post("/accounts/replan", async (req, res) => {
   try {
     await client.query("BEGIN");
     const db = (text, params) => client.query(text, params);
+    const added = await db(
+      `SELECT MIN(created_at) AS added_at
+       FROM jobs
+       WHERE user_id = $1
+         AND LOWER(SPLIT_PART(name, ' · ', 1)) = LOWER($2)`,
+      [req.appUser.id, accountName]
+    );
     await db(
       `DELETE FROM jobs
        WHERE user_id = $1
@@ -1122,6 +1129,7 @@ router.post("/accounts/replan", async (req, res) => {
       noise,
       initialTimeSpent: lastDone ? readBodyNumber(lastDone.body, "time_spent") : 0,
       initialEventToken: lastDone ? readBodyToken(lastDone.body) : "",
+      createdAt: added.rows[0]?.added_at || null,
       db,
     });
     await client.query("COMMIT");

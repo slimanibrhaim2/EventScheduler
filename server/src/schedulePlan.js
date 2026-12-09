@@ -23,10 +23,14 @@ function randomSessionEventGapMs() {
 }
 
 async function insertJob(fields, db = query) {
+  const createdAt = fields.createdAt ? new Date(fields.createdAt) : null;
+  const keepCreated = createdAt && !Number.isNaN(createdAt.getTime());
   const result = await db(
     `INSERT INTO jobs
-      (name, method, url, headers, body, run_at, proxy_id, user_id, game_id, plan_id, plan_step_id, batch_id, request_kind, notes)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      (name, method, url, headers, body, run_at, proxy_id, user_id, game_id, plan_id, plan_step_id, batch_id, request_kind, notes${
+        keepCreated ? ", created_at" : ""
+      })
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14${keepCreated ? ", $15" : ""})
      RETURNING *`,
     [
       fields.name,
@@ -43,6 +47,7 @@ async function insertJob(fields, db = query) {
       fields.batch_id,
       fields.request_kind,
       String(fields.notes || "").trim(),
+      ...(keepCreated ? [createdAt.toISOString()] : []),
     ]
   );
   return result.rows[0];
@@ -66,6 +71,7 @@ async function createScheduledJobs({
   noise,
   initialTimeSpent = 0,
   initialEventToken = "",
+  createdAt = null,
   db = query,
 }) {
   const created = [];
@@ -185,6 +191,7 @@ async function createScheduledJobs({
         batch_id: batchId,
         request_kind: "session",
         notes,
+        createdAt,
       },
       db
     );
@@ -303,6 +310,7 @@ async function createScheduledJobs({
             batch_id: batchId,
             request_kind: "event",
             notes,
+            createdAt,
           },
           db
         )
@@ -337,6 +345,7 @@ async function createScheduledJobs({
               batch_id: batchId,
               request_kind: "notify",
               notes,
+              createdAt,
             },
             db
           )
